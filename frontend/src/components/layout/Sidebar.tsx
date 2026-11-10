@@ -1,14 +1,9 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
-  LayoutDashboard,
   BookOpen,
   Upload,
-  FileText,
-  HelpCircle,
   Bot,
-  Search,
-  Settings,
   User,
   LogOut,
   Sparkles,
@@ -23,15 +18,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
   const { logout, user } = useAuth();
 
   const navigationItems = [
-    { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
     { name: 'My Lectures', path: '/lectures', icon: BookOpen },
     { name: 'Upload Lecture', path: '/upload', icon: Upload },
-    { name: 'AI Notes', path: '/notes', icon: FileText },
-    { name: 'Questions & Answers', path: '/questions', icon: HelpCircle },
     { name: 'AI Study Assistant', path: '/assistant', icon: Bot },
-    { name: 'Search', path: '/search', icon: Search },
-    { name: 'Settings', path: '/settings', icon: Settings },
-    { name: 'Profile', path: '/profile', icon: User },
+    { name: 'My Profile', path: '/profile', icon: User },
   ];
 
   return (

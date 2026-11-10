@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Menu, Search, User as UserIcon, LogOut, Settings as SettingsIcon } from 'lucide-react';
+import { Menu, User as UserIcon, LogOut } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 interface TopbarProps {
@@ -11,30 +11,16 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleMobileMenu }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [searchQuery, setSearchQuery] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
-  // Derive page title from route
   const getPageTitle = () => {
     const path = location.pathname;
-    if (path.startsWith('/dashboard')) return 'Dashboard Overview';
-    if (path.startsWith('/lectures/')) return 'Lecture Workspace';
+    if (path.startsWith('/lectures/')) return 'Lecture Lesson Workspace';
     if (path.startsWith('/lectures')) return 'My Lectures';
     if (path.startsWith('/upload')) return 'Upload New Lecture';
-    if (path.startsWith('/notes')) return 'AI Study Notes Hub';
-    if (path.startsWith('/questions')) return 'Questions & Exam Practice';
     if (path.startsWith('/assistant')) return 'AI Study Assistant';
-    if (path.startsWith('/search')) return 'Search Lecture Knowledge';
-    if (path.startsWith('/settings')) return 'System Settings';
     if (path.startsWith('/profile')) return 'My Profile';
     return 'Smart Lecture Assistant';
-  };
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
-    }
   };
 
   return (
@@ -53,21 +39,7 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleMobileMenu }) => {
         </h2>
       </div>
 
-      {/* Middle: Quick Search */}
-      <form onSubmit={handleSearchSubmit} className="hidden sm:flex items-center flex-1 max-w-md mx-6">
-        <div className="relative w-full">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]" />
-          <input
-            type="text"
-            placeholder="Search lectures, topics, spoken words..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-1.5 text-xs sm:text-sm bg-[#F7F9FC] border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#20B8A6]/40 focus:border-[#20B8A6] text-[#1E293B] transition-all"
-          />
-        </div>
-      </form>
-
-      {/* Right: User Avatar & Dropdown */}
+      {/* Right: User Avatar & Simple Dropdown */}
       <div className="relative flex items-center gap-2">
         <button
           onClick={() => setDropdownOpen(!dropdownOpen)}
@@ -87,7 +59,7 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleMobileMenu }) => {
               className="fixed inset-0 z-30"
               onClick={() => setDropdownOpen(false)}
             />
-            <div className="absolute right-0 top-12 w-52 bg-white rounded-xl shadow-lg border border-[#E2E8F0] py-1.5 z-40 text-xs">
+            <div className="absolute right-0 top-12 w-48 bg-white rounded-xl shadow-lg border border-[#E2E8F0] py-1.5 z-40 text-xs">
               <div className="px-3.5 py-2 border-b border-[#E2E8F0]">
                 <p className="font-semibold text-[#172B4D]">{user?.full_name}</p>
                 <p className="text-[#64748B] truncate">{user?.email}</p>
@@ -101,16 +73,6 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleMobileMenu }) => {
               >
                 <UserIcon className="w-4 h-4 text-[#64748B]" />
                 <span>My Profile</span>
-              </button>
-              <button
-                onClick={() => {
-                  setDropdownOpen(false);
-                  navigate('/settings');
-                }}
-                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[#1E293B] hover:bg-[#F1F5F9] transition-colors"
-              >
-                <SettingsIcon className="w-4 h-4 text-[#64748B]" />
-                <span>Settings</span>
               </button>
               <div className="my-1 border-t border-[#E2E8F0]" />
               <button
