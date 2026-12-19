@@ -30,7 +30,12 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
 
     # Database (PostgreSQL recommended for production, SQLite default for zero-config local development)
-    DATABASE_URL: str = os.getenv("DATABASE_URL", f"sqlite:///{_DEFAULT_DB_FILE}")
+    DATABASE_URL: str = (
+        os.getenv("DATABASE_URL")
+        or os.getenv("POSTGRES_URL")
+        or os.getenv("POSTGRES_URL_NON_POOLING")
+        or f"sqlite:///{_DEFAULT_DB_FILE}"
+    )
 
     # Upload storage
     BASE_DIR: str = _BACKEND_DIR
