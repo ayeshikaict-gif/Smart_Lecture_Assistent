@@ -1,9 +1,11 @@
+import base64
 import os
 import re
 import json
 import httpx
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import List, Dict, Any, Optional, Tuple
+from dotenv import dotenv_values
 import speech_recognition as sr
 from app.config import settings
 from app.services.audio_processor import audio_processor
@@ -34,6 +36,197 @@ _COMMON_ENGLISH_WORDS = {
 
 class TranscriptionService:
     @staticmethod
+    def _get_api_key(key_name: str) -> str:
+        val = (getattr(settings, key_name, "") or "").strip()
+        if val:
+            return val
+        env_val = (os.getenv(key_name, "") or "").strip()
+        if env_val:
+            return env_val
+
+        backend_dir = settings.BASE_DIR
+        project_root = os.path.dirname(backend_dir)
+        for env_path in (
+            os.path.join(backend_dir, ".env"),
+            os.path.join(project_root, ".env"),
+        ):
+            if os.path.isfile(env_path):
+                try:
+                    file_val = (dotenv_values(env_path).get(key_name) or "").strip()
+                    if file_val:
+                        return file_val
+                except Exception:
+                    pass
+        return ""
+
+    @staticmethod
+    def _guess_audio_mime(audio_path: str) -> str:
+        ext = os.path.splitext(audio_path.lower())[1]
+        return {
+            ".mp3": "audio/mp3",
+            ".mpeg": "audio/mp3",
+            ".mpga": "audio/mp3",
+            ".wav": "audio/wav",
+            ".m4a": "audio/mp4",
+            ".mp4": "audio/mp4",
+            ".aac": "audio/aac",
+            ".ogg": "audio/ogg",
+            ".opus": "audio/ogg",
+            ".webm": "audio/webm",
+            ".flac": "audio/flac",
+            ".3gp": "audio/3gpp",
+        }.get(ext, "audio/mp3")
+
+    @staticmethod
+    def _transcribe_with_gemini(
+        audio_path: str,
+        slide_text_dict: Optional[Dict[str, Any]],
+        duration_seconds: float,
+    ) -> Optional[Dict[str, Any]]:
+        """
+        Transcribes audio directly using Google Gemini multimodal audio models
+        (no FFmpeg required — works natively on Vercel Serverless and supports
+        English, Sinhala, Tamil, and mixed recordings).
+        """
+        gemini_key = TranscriptionService._get_api_key("GEMINI_API_KEY")
+        if not gemini_key or not audio_path or not os.path.exists(audio_path):
+            return None
+
+        file_size = os.path.getsize(audio_path)
+        if file_size <= 0:
+            return None
+
+        mime_type = TranscriptionService._guess_audio_mime(audio_path)
+        preferred_model = TranscriptionService._get_api_key("GEMINI_MODEL")
+        candidate_models = [
+            m for m in (preferred_model, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash")
+            if m
+        ]
+        seen = set()
+        models_to_try = [m for m in candidate_models if not (m in seen or seen.add(m))]
+
+        prompt = (
+            "Transcribe this entire lecture audio recording accurately word-for-word.\n"
+            "Rules:\n"
+            "1. The speaker may use English, Sinhala (සිංහල), Tamil (தமிழ்), or a mix of these languages. "
+            "Preserve each spoken part accurately in its original language script.\n"
+            "2. Return ONLY a valid JSON object (no markdown fences) with this exact structure:\n"
+            "{\n"
+            "  \"language\": \"en\" or \"si\" or \"ta\" or \"mixed\",\n"
+            "  \"segments\": [\n"
+            "    {\"start_time\": 0, \"end_time\": 20, \"text\": \"...\"}\n"
+            "  ]\n"
+            "}\n"
+            "3. Group natural sentences into clean segments of roughly 15-30 seconds each with realistic timestamps in seconds.\n"
+            "4. Do not summarize or skip spoken content — transcribe the full recording faithfully."
+        )
+
+        # Build audio part: inline base64 for <= 14 MB, or Gemini Files API for larger recordings
+        audio_part: Optional[Dict[str, Any]] = None
+        if file_size <= 14 * 1024 * 1024:
+            with open(audio_path, "rb") as f:
+                b64_audio = base64.b64encode(f.read()).decode("ascii")
+            audio_part = {"inlineData": {"mimeType": mime_type, "data": b64_audio}}
+        else:
+            try:
+                upload_url = f"https://generativelanguage.googleapis.com/upload/v1beta/files?uploadType=media&key={gemini_key}"
+                with open(audio_path, "rb") as f:
+                    audio_bytes = f.read()
+                with httpx.Client(timeout=120.0) as client:
+                    up_resp = client.post(
+                        upload_url,
+                        headers={"Content-Type": mime_type},
+                        content=audio_bytes,
+                    )
+                    if up_resp.status_code == 200:
+                        file_uri = up_resp.json().get("file", {}).get("uri")
+                        if file_uri:
+                            audio_part = {"fileData": {"mimeType": mime_type, "fileUri": file_uri}}
+            except Exception as e:
+                print(f"[TranscriptionService] Gemini Files upload failed: {e}")
+
+        if not audio_part:
+            return None
+
+        payload = {
+            "contents": [{"role": "user", "parts": [audio_part, {"text": prompt}]}],
+            "generationConfig": {"temperature": 0.1, "maxOutputTokens": 8192},
+        }
+
+        for model_name in models_to_try:
+            try:
+                url = (
+                    f"https://generativelanguage.googleapis.com/v1beta/models/"
+                    f"{model_name}:generateContent?key={gemini_key}"
+                )
+                with httpx.Client(timeout=120.0) as client:
+                    resp = client.post(url, json=payload)
+                    if resp.status_code != 200:
+                        print(f"[TranscriptionService] Gemini ({model_name}) HTTP {resp.status_code}: {resp.text[:220]}")
+                        continue
+                    candidates = resp.json().get("candidates", [])
+                    if not candidates:
+                        continue
+                    parts = candidates[0].get("content", {}).get("parts", [])
+                    raw_text = "".join(p.get("text", "") for p in parts).strip()
+                    if not raw_text:
+                        continue
+
+                    cleaned = re.sub(r"^```json\s*", "", raw_text, flags=re.IGNORECASE)
+                    cleaned = re.sub(r"^```\s*", "", cleaned)
+                    cleaned = re.sub(r"\s*```$", "", cleaned)
+
+                    parsed_obj = None
+                    try:
+                        parsed_obj = json.loads(cleaned)
+                    except Exception:
+                        m = re.search(r"\{.*\}", cleaned, flags=re.DOTALL)
+                        if m:
+                            try:
+                                parsed_obj = json.loads(m.group(0))
+                            except Exception:
+                                pass
+
+                    if isinstance(parsed_obj, dict) and isinstance(parsed_obj.get("segments"), list) and parsed_obj["segments"]:
+                        segments: List[Dict[str, Any]] = []
+                        for idx, seg in enumerate(parsed_obj["segments"]):
+                            seg_text = str(seg.get("text") or "").strip()
+                            if not seg_text:
+                                continue
+                            start_t = float(seg.get("start_time") or idx * 20.0)
+                            end_t = float(seg.get("end_time") or (start_t + 20.0))
+                            segments.append({
+                                "segment_index": len(segments) + 1,
+                                "start_time": round(max(0.0, start_t), 2),
+                                "end_time": round(max(start_t + 1.0, end_t), 2),
+                                "speaker": "Lecturer",
+                                "text": seg_text,
+                                "slide_reference": TranscriptionService._estimate_slide_ref(seg_text, slide_text_dict),
+                            })
+                        if segments:
+                            full_text = " ".join(s["text"] for s in segments)
+                            return {
+                                "full_text": full_text,
+                                "language": str(parsed_obj.get("language") or "auto"),
+                                "word_count": len(full_text.split()),
+                                "segments": segments,
+                            }
+
+                    # If Gemini returned plain transcript text instead of JSON, still use it cleanly
+                    if len(cleaned) > 15:
+                        segments = TranscriptionService._split_text_into_timed_segments(cleaned, duration_seconds or 180.0)
+                        return {
+                            "full_text": cleaned,
+                            "language": "auto",
+                            "word_count": len(cleaned.split()),
+                            "segments": segments,
+                        }
+            except Exception as e:
+                print(f"[TranscriptionService] Gemini ({model_name}) audio error: {e}")
+
+        return None
+
+    @staticmethod
     def transcribe_audio(
         audio_path: str,
         lecture_title: str,
@@ -44,11 +237,22 @@ class TranscriptionService:
         """
         Automatically transcribes audio in English, Sinhala, Tamil, or mixed recordings
         preserving each spoken part in its original language script:
-        1. OpenAI Whisper (if OPENAI_API_KEY is configured) — native multilingual
-        2. Groq Whisper (if GROQ_API_KEY is configured) — native multilingual (whisper-large-v3)
-        3. Fast Parallel Multilingual SpeechRecognition (en-US / si-LK / ta-LK auto-selected per chunk)
-        4. Academic fallback synthesizer only if audio is silent or unrecoverable
+        1. Google Gemini Native Audio (if GEMINI_API_KEY is configured — no FFmpeg needed!)
+        2. OpenAI Whisper (if OPENAI_API_KEY is configured) — native multilingual
+        3. Groq Whisper (if GROQ_API_KEY is configured) — native multilingual (whisper-large-v3)
+        4. Fast Parallel Multilingual SpeechRecognition (en-US / si-LK / ta-LK auto-selected per chunk)
+        5. Academic fallback synthesizer only if audio is silent or unrecoverable
         """
+        # 1. Google Gemini Native Multimodal Audio Transcription
+        gemini_result = TranscriptionService._transcribe_with_gemini(
+            audio_path=audio_path,
+            slide_text_dict=slide_text_dict,
+            duration_seconds=duration_seconds,
+        )
+        if gemini_result and gemini_result.get("segments"):
+            print(f"[TranscriptionService] Gemini transcribed {len(gemini_result['segments'])} segments.")
+            return gemini_result
+
         multilingual_prompt = (
             "University lecture recording that may contain English, Sinhala (සිංහල), and Tamil (தமிழ்), "
             "or a mix of these languages. Transcribe each spoken part accurately in its original language script."

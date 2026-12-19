@@ -53,10 +53,10 @@ export const UploadLecturePage: React.FC = () => {
   }, []);
 
   const validateAndSetAudio = (file: File) => {
-    const validExts = ['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.webm', '.flac'];
+    const validExts = ['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.opus', '.webm', '.flac', '.mp4', '.mpeg', '.mpga', '.3gp'];
     const fileExt = '.' + file.name.split('.').pop()?.toLowerCase();
     if (!validExts.includes(fileExt)) {
-      setError(`Unsupported audio format (${fileExt}). Please upload MP3, WAV, M4A, AAC, OGG, WEBM, or FLAC.`);
+      setError(`Unsupported audio format (${fileExt}). Please upload MP3, WAV, M4A, AAC, OGG, OPUS, WEBM, or FLAC.`);
       return;
     }
     if (file.size > 500 * 1024 * 1024) {
@@ -104,50 +104,135 @@ export const UploadLecturePage: React.FC = () => {
     setError(null);
 
     try {
-      const formData = new FormData();
-      formData.append('title', title.trim());
-      formData.append('subject', subject.trim());
-      if (lecturerName.trim()) formData.append('lecturer_name', lecturerName.trim());
-      if (lectureDate) formData.append('lecture_date', lectureDate);
-      if (description.trim()) formData.append('description', description.trim());
-      formData.append('audio_file', audioFile);
-      if (slideFile) formData.append('slide_file', slideFile);
-
-      // Use XMLHttpRequest so the student sees real upload progress for large recordings
       const token = localStorage.getItem('sla_token');
-      const createdLecture = await new Promise<Lecture>((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open('POST', `${API_BASE}/lectures`);
-        if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      const totalPayloadBytes = audioFile.size + (slideFile?.size || 0);
+      const CHUNK_SIZE = 2 * 1024 * 1024; // 2 MB chunks (stays safely under Vercel's 4.5 MB limit)
 
-        xhr.upload.onprogress = (ev) => {
-          if (ev.lengthComputable) {
-            setUploadPercent(Math.round((ev.loaded / ev.total) * 100));
+      const extractXhrError = (xhr: XMLHttpRequest): string => {
+        let detail = `Upload failed (HTTP ${xhr.status}).`;
+        try {
+          const parsed = JSON.parse(xhr.responseText);
+          if (typeof parsed.detail === 'string' && parsed.detail) {
+            detail = parsed.detail;
+          } else if (Array.isArray(parsed.detail) && parsed.detail.length > 0) {
+            detail = parsed.detail.map((d: { msg?: string }) => d.msg || 'Invalid input').join('; ');
           }
-        };
+        } catch {
+          const plain = (xhr.responseText || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+          if (plain) detail = `Upload failed (HTTP ${xhr.status}): ${plain.slice(0, 180)}`;
+        }
+        return detail;
+      };
 
-        xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            try {
-              resolve(JSON.parse(xhr.responseText));
-            } catch {
-              reject(new Error('Invalid server response after upload.'));
-            }
-          } else {
-            let detail = 'Upload failed. Please verify your files and try again.';
-            try {
-              const parsed = JSON.parse(xhr.responseText);
-              if (parsed.detail) detail = parsed.detail;
-            } catch {
-              // ignore
-            }
-            reject(new Error(detail));
-          }
-        };
+      let createdLecture: Lecture;
 
-        xhr.onerror = () => reject(new Error('Network error while uploading lecture files.'));
-        xhr.send(formData);
-      });
+      if (totalPayloadBytes > 2.5 * 1024 * 1024) {
+        // Chunked upload for recordings larger than 2.5 MB (works seamlessly on Vercel)
+        const uploadId = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+        const totalChunks = Math.ceil(audioFile.size / CHUNK_SIZE);
+
+        for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
+          const start = chunkIndex * CHUNK_SIZE;
+          const end = Math.min(audioFile.size, start + CHUNK_SIZE);
+          const slice = audioFile.slice(start, end);
+
+          const chunkForm = new FormData();
+          chunkForm.append('upload_id', uploadId);
+          chunkForm.append('chunk_index', String(chunkIndex));
+          chunkForm.append('chunk_file', slice, `chunk_${chunkIndex}`);
+
+          await new Promise<void>((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', `${API_BASE}/lectures/upload/chunk`);
+            if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+
+            xhr.upload.onprogress = (ev) => {
+              if (ev.lengthComputable) {
+                const uploadedBytes = start + ev.loaded;
+                setUploadPercent(Math.min(90, Math.round((uploadedBytes / audioFile.size) * 90)));
+              }
+            };
+
+            xhr.onload = () => {
+              if (xhr.status >= 200 && xhr.status < 300) {
+                resolve();
+              } else {
+                reject(new Error(extractXhrError(xhr)));
+              }
+            };
+            xhr.onerror = () => reject(new Error('Network error while uploading audio chunk.'));
+            xhr.send(chunkForm);
+          });
+        }
+
+        const completeForm = new FormData();
+        completeForm.append('upload_id', uploadId);
+        completeForm.append('title', title.trim());
+        completeForm.append('subject', subject.trim());
+        completeForm.append('audio_filename', audioFile.name);
+        if (lecturerName.trim()) completeForm.append('lecturer_name', lecturerName.trim());
+        if (lectureDate) completeForm.append('lecture_date', lectureDate);
+        if (description.trim()) completeForm.append('description', description.trim());
+        if (slideFile) completeForm.append('slide_file', slideFile);
+
+        createdLecture = await new Promise<Lecture>((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open('POST', `${API_BASE}/lectures/upload/complete`);
+          if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+
+          xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              setUploadPercent(100);
+              try {
+                resolve(JSON.parse(xhr.responseText));
+              } catch {
+                reject(new Error('Invalid server response after upload.'));
+              }
+            } else {
+              reject(new Error(extractXhrError(xhr)));
+            }
+          };
+          xhr.onerror = () => reject(new Error('Network error while finalizing lecture upload.'));
+          xhr.send(completeForm);
+        });
+      } else {
+        // Direct single-request upload for smaller recordings (<= 2.5 MB)
+        const formData = new FormData();
+        formData.append('title', title.trim());
+        formData.append('subject', subject.trim());
+        if (lecturerName.trim()) formData.append('lecturer_name', lecturerName.trim());
+        if (lectureDate) formData.append('lecture_date', lectureDate);
+        if (description.trim()) formData.append('description', description.trim());
+        formData.append('audio_file', audioFile);
+        if (slideFile) formData.append('slide_file', slideFile);
+
+        createdLecture = await new Promise<Lecture>((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open('POST', `${API_BASE}/lectures`);
+          if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+
+          xhr.upload.onprogress = (ev) => {
+            if (ev.lengthComputable) {
+              setUploadPercent(Math.round((ev.loaded / ev.total) * 100));
+            }
+          };
+
+          xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              try {
+                resolve(JSON.parse(xhr.responseText));
+              } catch {
+                reject(new Error('Invalid server response after upload.'));
+              }
+            } else {
+              reject(new Error(extractXhrError(xhr)));
+            }
+          };
+
+          xhr.onerror = () => reject(new Error('Network error while uploading lecture files.'));
+          xhr.send(formData);
+        });
+      }
 
       navigate(`/lectures/${createdLecture.id}`);
     } catch (err: unknown) {
@@ -365,7 +450,7 @@ export const UploadLecturePage: React.FC = () => {
 
                 <input
                   type="file"
-                  accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.webm,.flac"
+                  accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.opus,.webm,.flac,.mp4"
                   onChange={(e) => e.target.files?.[0] && validateAndSetAudio(e.target.files[0])}
                   aria-label="Upload audio recording"
                   className="absolute inset-0 opacity-0 cursor-pointer z-10"

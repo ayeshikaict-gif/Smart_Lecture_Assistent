@@ -56,6 +56,7 @@ export const LectureDetailPage: React.FC = () => {
   const [isQuestionModalOpen, setIsQuestionModalOpen] = useState(false);
 
   const audioPlayerRef = useRef<AudioPlayerRef | null>(null);
+  const hasTriggeredProcessRef = useRef<boolean>(false);
   const pendingSeekRef = useRef<number | null>(
     searchParams.get('t') ? Number(searchParams.get('t')) : null
   );
@@ -107,6 +108,22 @@ export const LectureDetailPage: React.FC = () => {
       setTimeout(() => audioPlayerRef.current?.seekTo(target), 250);
     }
   }, [isLoading, activeTab]);
+
+  // Trigger serverless processing if lecture is still sitting in initial "uploaded" stage
+  useEffect(() => {
+    if (!lecture || lecture.status !== 'uploaded' || hasTriggeredProcessRef.current) return;
+    hasTriggeredProcessRef.current = true;
+
+    api
+      .post<Lecture>(`/lectures/${lectureId}/process`)
+      .then((processed) => {
+        setLecture(processed);
+        fetchLectureData();
+      })
+      .catch((err) => {
+        console.error('Lecture processing trigger warning:', err);
+      });
+  }, [lecture?.status, lectureId, fetchLectureData]);
 
   // Poll while processing
   useEffect(() => {

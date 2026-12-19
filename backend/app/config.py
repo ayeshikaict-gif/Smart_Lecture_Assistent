@@ -48,7 +48,9 @@ class Settings(BaseSettings):
     # Upload constraints
     MAX_AUDIO_SIZE_MB: int = 500
     MAX_SLIDE_SIZE_MB: int = 50
-    ALLOWED_AUDIO_EXTENSIONS: List[str] = [".mp3", ".wav", ".m4a", ".aac", ".ogg", ".webm", ".flac"]
+    ALLOWED_AUDIO_EXTENSIONS: List[str] = [
+        ".mp3", ".wav", ".m4a", ".aac", ".ogg", ".opus", ".webm", ".flac", ".mp4", ".mpeg", ".mpga", ".3gp"
+    ]
     ALLOWED_SLIDE_EXTENSIONS: List[str] = [".pdf"]
 
     # AI Services Configuration
