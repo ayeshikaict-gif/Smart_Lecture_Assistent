@@ -24,6 +24,17 @@ def _normalize_database_url(raw_url: str) -> str:
             params.append(("sslmode", "require"))
         url = urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(params), parts.fragment))
 
+        # Explicitly select whichever Postgres driver is installed (handles SQLAlchemy 2.0 & 2.1+)
+        try:
+            import psycopg  # noqa: F401
+            url = url.replace("postgresql://", "postgresql+psycopg://", 1)
+        except ImportError:
+            try:
+                import psycopg2  # noqa: F401
+                url = url.replace("postgresql://", "postgresql+psycopg2://", 1)
+            except ImportError:
+                pass
+
     return url
 
 
