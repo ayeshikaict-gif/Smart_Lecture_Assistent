@@ -31,20 +31,52 @@ class ApiClient {
     });
 
     if (response.status === 401) {
-      // Clear token if expired or invalid
-      localStorage.removeItem('sla_token');
-      localStorage.removeItem('sla_user');
-      if (!window.location.pathname.includes('/login') && !window.location.pathname.includes('/register')) {
+      let authDetail = 'Session expired. Please log in again.';
+      try {
+        const errJson = await response.json();
+        if (typeof errJson?.detail === 'string' && errJson.detail) {
+          authDetail = errJson.detail;
+        }
+      } catch {
+        // keep default
+      }
+
+      const isAuthPage =
+        window.location.pathname.includes('/login') ||
+        window.location.pathname.includes('/register');
+
+      if (!isAuthPage) {
+        localStorage.removeItem('sla_token');
+        localStorage.removeItem('sla_user');
         window.location.href = '/login';
       }
-      throw new Error('Session expired. Please log in again.');
+      throw new Error(authDetail);
     }
 
     if (!response.ok) {
-      let errorDetail = 'An unexpected error occurred.';
+      let errorDetail = `Request failed (HTTP ${response.status}).`;
       try {
-        const errorJson = await response.json();
-        errorDetail = errorJson.detail || errorDetail;
+        const rawText = await response.text();
+        if (rawText) {
+          try {
+            const errorJson = JSON.parse(rawText);
+            if (typeof errorJson.detail === 'string' && errorJson.detail) {
+              errorDetail = errorJson.detail;
+            } else if (Array.isArray(errorJson.detail) && errorJson.detail.length > 0) {
+              errorDetail = errorJson.detail
+                .map((item: { msg?: string; loc?: string[] }) => item.msg || 'Invalid input')
+                .join('; ');
+            } else if (typeof errorJson.message === 'string' && errorJson.message) {
+              errorDetail = errorJson.message;
+            }
+          } catch {
+            // Non-JSON response (e.g. HTML or plain text error from proxy/host)
+            const compact = rawText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+            if (compact) {
+              errorDetail = `Server error (HTTP ${response.status}): ${compact.slice(0, 180)}`;
+            }
+          }
+        }
       } catch {
         errorDetail = response.statusText || errorDetail;
       }

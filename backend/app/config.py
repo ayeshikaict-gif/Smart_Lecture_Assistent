@@ -34,6 +34,7 @@ class Settings(BaseSettings):
         os.getenv("DATABASE_URL")
         or os.getenv("POSTGRES_URL")
         or os.getenv("POSTGRES_URL_NON_POOLING")
+        or os.getenv("POSTGRES_PRISMA_URL")
         or f"sqlite:///{_DEFAULT_DB_FILE}"
     )
 
