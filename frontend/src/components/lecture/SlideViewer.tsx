@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import { Presentation, ChevronLeft, ChevronRight, Download, FileText } from 'lucide-react';
-import { Button } from '../common/Button';
 
 interface SlidePage {
   page: number;
   title: string;
   text: string;
-  bullet_points?: string[];
+  bullet_points: string[];
 }
 
 interface SlideViewerProps {
@@ -19,9 +18,11 @@ interface SlideViewerProps {
 export const SlideViewer: React.FC<SlideViewerProps> = ({
   slidesJson,
   pdfUrl,
-  filename = 'lecture_slides.pdf',
+  filename,
   pageCount = 0,
 }) => {
+  const [currentIdx, setCurrentIdx] = useState(0);
+
   let pages: SlidePage[] = [];
   if (slidesJson) {
     try {
@@ -31,33 +32,32 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
     }
   }
 
-  const [currentPageIndex, setCurrentPageIndex] = useState(0);
   const total = pages.length || pageCount;
-  const currentSlide = pages[currentPageIndex];
+  const currentSlide = pages[currentIdx];
 
-  if (!slidesJson && !pdfUrl) {
+  if (!filename && pages.length === 0) {
     return (
-      <div className="bg-white rounded-xl border border-dashed border-[#E2E8F0] p-8 text-center text-[#64748B]">
-        <Presentation className="w-10 h-10 mx-auto text-[#CBD5E1] mb-2" />
-        <p className="text-sm font-medium text-[#1E293B]">No Lecture Slides Uploaded</p>
-        <p className="text-xs text-[#64748B] mt-1">
-          You can still generate full transcripts and notes from the audio recording.
+      <div className="bg-[#FAF9F5] rounded-xl border border-dashed border-[#C9C6BC] p-10 text-center flex flex-col items-center justify-center min-h-[260px]">
+        <Presentation className="w-8 h-8 text-[#8B9792] mb-2.5" />
+        <p className="font-heading text-sm font-bold text-[#192D35]">No Slide Deck Attached</p>
+        <p className="text-xs text-[#66746F] mt-1 max-w-xs leading-relaxed">
+          Upload a PDF slide deck alongside your recording to browse slides here and unlock Slide vs. Speech comparison.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-xs overflow-hidden">
-      {/* Header bar */}
-      <div className="px-5 py-3.5 border-b border-[#E2E8F0] flex items-center justify-between bg-[#F8FAFC]">
-        <div className="flex items-center gap-2">
-          <Presentation className="w-4 h-4 text-[#20B8A6]" />
-          <span className="text-xs font-semibold text-[#172B4D] truncate max-w-[200px] sm:max-w-xs">
-            {filename}
+    <div className="bg-white rounded-xl border border-[#DDDAD0] overflow-hidden flex flex-col">
+      {/* Header */}
+      <div className="px-5 py-3.5 border-b border-[#EAE7DE] flex items-center justify-between gap-3 bg-[#FAF9F5]">
+        <div className="flex items-center gap-2 min-w-0">
+          <Presentation className="w-4 h-4 text-[#8A5E2E] shrink-0" />
+          <span className="text-xs font-semibold text-[#192D35] truncate">
+            {filename || 'Lecture Slides'}
           </span>
-          <span className="text-[11px] text-[#64748B] bg-white px-2 py-0.5 rounded-full border border-[#E2E8F0]">
-            {total} {total === 1 ? 'Slide' : 'Slides'}
+          <span className="text-[11px] text-[#66746F] shrink-0">
+            ({total} {total === 1 ? 'slide' : 'slides'})
           </span>
         </div>
 
@@ -67,75 +67,70 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
             target="_blank"
             rel="noopener noreferrer"
             download={filename}
-            className="inline-flex items-center gap-1.5 text-xs text-[#20B8A6] hover:text-[#159C8C] font-medium"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#192D35] hover:text-[#4A6856] transition-colors shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Download PDF</span>
+            <span>PDF</span>
           </a>
         )}
       </div>
 
-      {/* Slide Presentation Canvas */}
-      <div className="p-6 min-h-[220px] bg-[#F7F9FC] flex flex-col justify-between">
+      {/* Slide Content Sheet */}
+      <div className="p-6 min-h-[260px] bg-white flex-1 flex flex-col justify-between">
         {currentSlide ? (
           <div>
-            <div className="flex items-center justify-between mb-3 border-b border-[#E2E8F0] pb-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#20B8A6]">
-                Slide {currentSlide.page}
-              </span>
-              <span className="text-xs text-[#64748B]">{currentSlide.title}</span>
-            </div>
-
-            <h3 className="text-base font-bold text-[#172B4D] mb-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8A5E2E] mb-2">
+              Slide {currentSlide.page} of {total}
+            </p>
+            <h3 className="font-heading text-lg font-bold text-[#192D35] mb-4 leading-snug">
               {currentSlide.title}
             </h3>
 
             {currentSlide.bullet_points && currentSlide.bullet_points.length > 0 ? (
-              <ul className="space-y-2 text-xs sm:text-sm text-[#1E293B]">
+              <ul className="space-y-2.5 text-sm text-[#26383E]">
                 {currentSlide.bullet_points.map((pt, i) => (
-                  <li key={i} className="flex items-start gap-2">
-                    <span className="text-[#20B8A6] font-bold">&bull;</span>
+                  <li key={i} className="flex items-start gap-2.5 leading-relaxed">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#A9BDAE] mt-2 shrink-0" />
                     <span>{pt}</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-xs sm:text-sm text-[#475569] whitespace-pre-wrap leading-relaxed">
-                {currentSlide.text || 'Slide contains graphical or diagrammatic content.'}
+              <p className="text-sm text-[#66746F] whitespace-pre-wrap leading-relaxed">
+                {currentSlide.text || 'Slide contains visual or diagrammatic content.'}
               </p>
             )}
           </div>
         ) : (
-          <div className="text-center py-8 text-[#64748B]">
-            <FileText className="w-8 h-8 mx-auto text-[#CBD5E1] mb-2" />
-            <p className="text-xs">Slide preview available in original PDF.</p>
+          <div className="text-center py-8 text-[#66746F]">
+            <FileText className="w-7 h-7 mx-auto text-[#8B9792] mb-2" />
+            <p className="text-xs">Preview available in the downloadable PDF file.</p>
           </div>
         )}
 
-        {/* Slide pagination controls */}
         {pages.length > 1 && (
-          <div className="flex items-center justify-between mt-6 pt-3 border-t border-[#E2E8F0]">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setCurrentPageIndex((prev) => Math.max(0, prev - 1))}
-              disabled={currentPageIndex === 0}
-              leftIcon={<ChevronLeft className="w-3.5 h-3.5" />}
+          <div className="flex items-center justify-between pt-4 mt-6 border-t border-[#EAE7DE]">
+            <button
+              type="button"
+              disabled={currentIdx === 0}
+              onClick={() => setCurrentIdx((p) => Math.max(0, p - 1))}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-[#192D35] bg-[#FAF9F5] border border-[#DDDAD0] hover:bg-[#EEF3F1] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
             >
-              Previous
-            </Button>
-            <span className="text-xs font-medium text-[#64748B]">
-              Slide {currentPageIndex + 1} of {pages.length}
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>Previous</span>
+            </button>
+            <span className="text-xs font-mono text-[#66746F]">
+              {currentIdx + 1} / {pages.length}
             </span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setCurrentPageIndex((prev) => Math.min(pages.length - 1, prev + 1))}
-              disabled={currentPageIndex === pages.length - 1}
-              rightIcon={<ChevronRight className="w-3.5 h-3.5" />}
+            <button
+              type="button"
+              disabled={currentIdx >= pages.length - 1}
+              onClick={() => setCurrentIdx((p) => Math.min(pages.length - 1, p + 1))}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-[#192D35] bg-[#FAF9F5] border border-[#DDDAD0] hover:bg-[#EEF3F1] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
             >
-              Next
-            </Button>
+              <span>Next</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
           </div>
         )}
       </div>

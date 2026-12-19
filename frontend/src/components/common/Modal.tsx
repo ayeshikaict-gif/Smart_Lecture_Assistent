@@ -5,6 +5,7 @@ interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   title: string;
+  subtitle?: string;
   children: React.ReactNode;
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl';
 }
@@ -13,6 +14,7 @@ export const Modal: React.FC<ModalProps> = ({
   isOpen,
   onClose,
   title,
+  subtitle,
   children,
   maxWidth = 'md',
 }) => {
@@ -42,25 +44,32 @@ export const Modal: React.FC<ModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#192D35]/45 backdrop-blur-[2px]"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-title"
+    >
+      <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
       <div
-        className="fixed inset-0"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-      <div
-        className={`relative w-full ${maxWidths[maxWidth]} bg-white rounded-xl shadow-xl border border-[#E2E8F0] overflow-hidden z-10 flex flex-col max-h-[90vh]`}
+        className={`relative w-full ${maxWidths[maxWidth]} bg-white rounded-xl border border-[#DDDAD0] shadow-lg overflow-hidden z-10 flex flex-col max-h-[90vh]`}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E2E8F0]">
-          <h3 className="text-lg font-semibold text-[#172B4D]">{title}</h3>
+        <div className="flex items-start justify-between px-6 py-4 border-b border-[#E8E5DC] bg-[#FAF9F5]">
+          <div>
+            <h3 id="modal-title" className="font-heading text-base font-bold text-[#192D35]">
+              {title}
+            </h3>
+            {subtitle && <p className="text-xs text-[#66746F] mt-0.5">{subtitle}</p>}
+          </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-md text-[#64748B] hover:text-[#1E293B] hover:bg-[#F1F5F9] transition-colors"
+            aria-label="Close dialog"
+            className="p-1.5 rounded-lg text-[#66746F] hover:text-[#192D35] hover:bg-[#DCE6E2]/60 transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-6 overflow-y-auto">{children}</div>
+        <div className="p-6 overflow-y-auto flex-1">{children}</div>
       </div>
     </div>
   );

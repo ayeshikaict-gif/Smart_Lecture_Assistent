@@ -14,7 +14,7 @@ class ChatMessageCreate(BaseModel):
 
 class ChatMessageOut(BaseModel):
     id: int
-    lecture_id: int
+    lecture_id: Optional[int] = None
     role: str
     content: str
     citations: Optional[List[CitationItem]] = None

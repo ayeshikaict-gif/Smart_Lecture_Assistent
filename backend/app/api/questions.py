@@ -1,4 +1,5 @@
 import json
+import re
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
@@ -9,7 +10,13 @@ from app.models.lecture import Lecture
 from app.models.transcript import Transcript
 from app.models.question import Question
 from app.models.activity import UserActivity
-from app.schemas.question import QuestionGenerateRequest, QuestionOut, QuestionAnswerSubmit, QuestionResultOut
+from app.schemas.question import (
+    QuestionGenerateRequest,
+    QuestionOut,
+    QuestionAnswerSubmit,
+    QuestionAttemptById,
+    QuestionResultOut,
+)
 from app.core.deps import get_current_user
 from app.services.question_generator import question_generator
 from app.services.export_service import export_service
@@ -122,6 +129,53 @@ def get_all_user_questions(
     questions = query.order_by(Question.created_at.desc()).all()
     return [_format_question_out(q) for q in questions]
 
+def _evaluate_and_save_attempt(q: Question, submitted_answer: str, db: Session) -> QuestionResultOut:
+    raw_user = (submitted_answer or "").strip()
+    user_ans = raw_user.lower()
+    correct_ans = (q.correct_answer or "").strip().lower()
+
+    is_correct = False
+    if not user_ans:
+        is_correct = False
+    elif q.question_type == "true_false":
+        u_bool = "true" if user_ans.startswith("true") or user_ans == "t" else ("false" if user_ans.startswith("false") or user_ans == "f" else user_ans)
+        c_bool = "true" if correct_ans.startswith("true") else ("false" if correct_ans.startswith("false") else correct_ans)
+        is_correct = u_bool == c_bool
+    elif q.question_type == "multiple_choice":
+        u_letter_m = re.match(r"^([a-d])(?:[\)\.\:\s]|$)", user_ans)
+        c_letter_m = re.match(r"^([a-d])(?:[\)\.\:\s]|$)", correct_ans)
+        if user_ans == correct_ans:
+            is_correct = True
+        elif u_letter_m and c_letter_m and u_letter_m.group(1) == c_letter_m.group(1):
+            is_correct = True
+        else:
+            u_body = re.sub(r"^[a-d][\)\.\:]\s*", "", user_ans).strip()
+            c_body = re.sub(r"^[a-d][\)\.\:]\s*", "", correct_ans).strip()
+            if u_body and c_body and (u_body == c_body or (len(u_body) > 10 and (u_body in c_body or c_body in u_body))):
+                is_correct = True
+    else:
+        if user_ans == correct_ans or (len(user_ans) > 5 and user_ans in correct_ans):
+            is_correct = True
+        else:
+            stop = {"the", "and", "for", "with", "that", "this", "from", "are", "was", "were", "have", "has", "into", "about"}
+            c_words = {w for w in re.findall(r"[a-z0-9]{4,}", correct_ans) if w not in stop}
+            u_words = {w for w in re.findall(r"[a-z0-9]{4,}", user_ans) if w not in stop}
+            if c_words and u_words:
+                overlap = len(c_words & u_words) / min(len(c_words), 8)
+                is_correct = overlap >= 0.35
+
+    q.user_attempted_answer = raw_user
+    q.is_user_correct = 1 if is_correct else 0
+    db.commit()
+
+    return QuestionResultOut(
+        question_id=q.id,
+        is_correct=is_correct,
+        correct_answer=q.correct_answer,
+        explanation=q.explanation,
+    )
+
+
 @router.post("/attempt", response_model=QuestionResultOut)
 def attempt_question(
     submission: QuestionAnswerSubmit,
@@ -132,28 +186,41 @@ def attempt_question(
     if not q:
         raise HTTPException(status_code=404, detail="Question not found.")
 
-    user_ans = submission.user_answer.strip().lower()
-    correct_ans = q.correct_answer.strip().lower()
+    return _evaluate_and_save_attempt(q, submission.user_answer, db)
 
-    # Check match (letter A/B/C/D or text match)
-    is_correct = False
-    if user_ans == correct_ans:
-        is_correct = True
-    elif user_ans and correct_ans.startswith(user_ans):
-        is_correct = True
-    elif len(user_ans) > 3 and user_ans in correct_ans:
-        is_correct = True
 
-    q.user_attempted_answer = submission.user_answer.strip()
-    q.is_user_correct = 1 if is_correct else 0
+@router.post("/{question_id}/attempt", response_model=QuestionResultOut)
+def attempt_question_by_id(
+    question_id: int,
+    submission: QuestionAttemptById,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    q = db.query(Question).filter(Question.id == question_id, Question.user_id == current_user.id).first()
+    if not q:
+        raise HTTPException(status_code=404, detail="Question not found.")
+
+    answer_text = (submission.answer if submission.answer is not None else submission.user_answer) or ""
+    if not answer_text.strip():
+        raise HTTPException(status_code=400, detail="Please provide an answer before submitting.")
+
+    return _evaluate_and_save_attempt(q, answer_text, db)
+
+
+@router.delete("/{question_id}/attempt")
+def reset_question_attempt(
+    question_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    q = db.query(Question).filter(Question.id == question_id, Question.user_id == current_user.id).first()
+    if not q:
+        raise HTTPException(status_code=404, detail="Question not found.")
+
+    q.user_attempted_answer = None
+    q.is_user_correct = None
     db.commit()
-
-    return QuestionResultOut(
-        question_id=q.id,
-        is_correct=is_correct,
-        correct_answer=q.correct_answer,
-        explanation=q.explanation
-    )
+    return {"message": "Attempt cleared.", "question_id": question_id}
 
 @router.delete("/{question_id}")
 def delete_question(

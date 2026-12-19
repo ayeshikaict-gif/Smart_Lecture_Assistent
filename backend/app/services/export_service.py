@@ -1,10 +1,26 @@
 import os
+import re
 from io import BytesIO
 from typing import List, Dict, Any
 from reportlab.lib.pagesizes import letter
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, HRFlowable
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib import colors
+
+def _format_markdown_for_reportlab(text: str) -> str:
+    """Converts standard markdown bold, italic, and code formatting to ReportLab XML tags."""
+    if not text:
+        return ""
+    # Safe XML escaping
+    escaped = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    # Bold **text** or __text__
+    escaped = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', escaped)
+    escaped = re.sub(r'__(.+?)__', r'<b>\1</b>', escaped)
+    # Italic *text* or _text_
+    escaped = re.sub(r'(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)', r'<i>\1</i>', escaped)
+    # Inline code
+    escaped = re.sub(r'`([^`]+)`', r'<font face="Courier" color="#172B4D">\1</font>', escaped)
+    return escaped
 
 class ExportService:
     @staticmethod
@@ -88,12 +104,23 @@ class ExportService:
             spaceAfter=4
         )
 
+        quote_style = ParagraphStyle(
+            'QuoteCustom',
+            parent=body_style,
+            fontName='Helvetica-Oblique',
+            leftIndent=15,
+            rightIndent=15,
+            textColor=navy,
+            spaceBefore=6,
+            spaceAfter=6
+        )
+
         elements = []
         
         # Header banner
         elements.append(Paragraph("Smart Lecture Assistant — AI Study Notes", sub_style))
-        elements.append(Paragraph(title, title_style))
-        elements.append(Paragraph(f"Subject: <b>{subject}</b>", sub_style))
+        elements.append(Paragraph(_format_markdown_for_reportlab(title), title_style))
+        elements.append(Paragraph(f"Subject: <b>{_format_markdown_for_reportlab(subject)}</b>", sub_style))
         elements.append(HRFlowable(width="100%", thickness=1.5, color=teal, spaceBefore=4, spaceAfter=14))
 
         # Parse markdown lines into styled elements
@@ -104,18 +131,19 @@ class ExportService:
                 continue
                 
             if line_s.startswith("# "):
-                elements.append(Paragraph(line_s[2:], title_style))
+                elements.append(Paragraph(_format_markdown_for_reportlab(line_s[2:]), title_style))
             elif line_s.startswith("## "):
-                elements.append(Paragraph(line_s[3:], h2_style))
+                elements.append(Paragraph(_format_markdown_for_reportlab(line_s[3:]), h2_style))
             elif line_s.startswith("### "):
-                elements.append(Paragraph(line_s[4:], h3_style))
+                elements.append(Paragraph(_format_markdown_for_reportlab(line_s[4:]), h3_style))
+            elif line_s.startswith("---"):
+                elements.append(HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#CBD5E1"), spaceBefore=6, spaceAfter=6))
+            elif line_s.startswith("> "):
+                elements.append(Paragraph(_format_markdown_for_reportlab(line_s[2:]), quote_style))
             elif line_s.startswith("- ") or line_s.startswith("* "):
-                clean_bullet = line_s[2:].replace("**", "<b>").replace("__", "<b>")
-                # Close bold tags simply
-                clean_bullet = clean_bullet.replace("<b>", "<b>", 1)
-                elements.append(Paragraph(f"&bull; {line_s[2:]}", bullet_style))
+                elements.append(Paragraph(f"&bull; {_format_markdown_for_reportlab(line_s[2:])}", bullet_style))
             else:
-                elements.append(Paragraph(line_s, body_style))
+                elements.append(Paragraph(_format_markdown_for_reportlab(line_s), body_style))
 
         doc.build(elements)
         buffer.seek(0)
@@ -150,12 +178,12 @@ class ExportService:
 
         elements = []
         elements.append(Paragraph(f"Smart Lecture Assistant — Practice Assessment", sub_style))
-        elements.append(Paragraph(f"Questions & Answers: {title}", title_style))
-        elements.append(Paragraph(f"Subject: <b>{subject}</b> | Total Questions: {len(questions)}", sub_style))
+        elements.append(Paragraph(f"Questions &amp; Answers: {_format_markdown_for_reportlab(title)}", title_style))
+        elements.append(Paragraph(f"Subject: <b>{_format_markdown_for_reportlab(subject)}</b> | Total Questions: {len(questions)}", sub_style))
         elements.append(HRFlowable(width="100%", thickness=1.5, color=teal, spaceBefore=4, spaceAfter=14))
 
         for idx, q in enumerate(questions, 1):
-            q_text = q.get("question", "")
+            q_text = _format_markdown_for_reportlab(q.get("question", ""))
             diff = q.get("difficulty", "medium").capitalize()
             q_type = q.get("question_type", "").replace("_", " ").title()
             
@@ -165,12 +193,12 @@ class ExportService:
             options = q.get("options")
             if options and isinstance(options, list):
                 for opt in options:
-                    elements.append(Paragraph(opt, opt_style))
+                    elements.append(Paragraph(_format_markdown_for_reportlab(str(opt)), opt_style))
                 elements.append(Spacer(1, 4))
                 
-            elements.append(Paragraph(f"Correct Answer: {q.get('correct_answer')}", ans_style))
+            elements.append(Paragraph(f"Correct Answer: {_format_markdown_for_reportlab(str(q.get('correct_answer')))}", ans_style))
             if q.get("explanation"):
-                elements.append(Paragraph(f"Explanation: {q.get('explanation')}", exp_style))
+                elements.append(Paragraph(f"Explanation: {_format_markdown_for_reportlab(str(q.get('explanation')))}", exp_style))
             
             elements.append(HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#E2E8F0"), spaceBefore=6, spaceAfter=10))
 

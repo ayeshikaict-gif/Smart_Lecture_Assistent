@@ -7,12 +7,15 @@ from app.models.lecture import Lecture
 from app.models.transcript import Transcript, TranscriptSegment
 from app.models.note import Note
 from app.models.question import Question
-from app.models.activity import UserActivity
 from app.core.security import get_password_hash
+from generate_sample_audio import generate_sample_audio
 
 def seed_database():
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
+
+    # Ensure real voice audio files are generated on disk
+    generate_sample_audio()
 
     try:
         # 1. Ensure Student User
@@ -30,21 +33,20 @@ def seed_database():
             db.commit()
             db.refresh(student)
 
-        # Helper to create audio placeholder
-        def create_audio_file(filename: str):
-            path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads", "audio", f"{student.id}_{filename}")
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            if not os.path.exists(path):
-                with open(path, "wb") as f:
-                    f.write(b"ID3\x03\x00\x00\x00\x00\x00#TSSE\x00\x00\x00\x0f\x00\x00\x03Lavf58.29.100\x00")
-            return path
+        audio_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads", "audio")
 
         # -------------------------------------------------------------
         # LESSON 1: Distributed Consensus & Raft Protocol
         # -------------------------------------------------------------
+        lec1_path = os.path.join(audio_dir, "1_raft_protocol.wav")
         lec1 = db.query(Lecture).filter(Lecture.user_id == student.id, Lecture.title == "Distributed Consensus & Raft Protocol").first()
-        if not lec1:
-            audio_p1 = create_audio_file("raft_protocol.mp3")
+        if lec1:
+            lec1.audio_filename = "1_raft_protocol.wav"
+            lec1.audio_path = lec1_path
+            lec1.audio_size_bytes = os.path.getsize(lec1_path) if os.path.exists(lec1_path) else 521616
+            lec1.audio_duration_seconds = 12.0
+            db.commit()
+        else:
             slides1 = [
                 {
                     "page": 1,
@@ -95,10 +97,10 @@ def seed_database():
                 lecturer_name="Prof. David Miller",
                 lecture_date=datetime.date(2026, 11, 8),
                 description="Consensus algorithms, leader election, log replication, and split-brain prevention under network partitions.",
-                audio_filename="raft_protocol.mp3",
-                audio_path=audio_p1,
-                audio_size_bytes=14200000,
-                audio_duration_seconds=360.0,
+                audio_filename="1_raft_protocol.wav",
+                audio_path=lec1_path,
+                audio_size_bytes=os.path.getsize(lec1_path) if os.path.exists(lec1_path) else 521616,
+                audio_duration_seconds=12.0,
                 slide_filename="distributed_systems_raft_slides.pdf",
                 slide_page_count=4,
                 slide_extracted_text=json.dumps(slides1),
@@ -111,31 +113,22 @@ def seed_database():
 
             t1_segs = [
                 {
-                    "segment_index": 1, "start_time": 0.0, "end_time": 35.0, "speaker": "Prof. Miller", "slide_reference": 1,
-                    "text": "Good morning everyone. Today we are diving into consensus and the Raft protocol. If you want to build resilient cloud architectures, you must understand how nodes agree on state."
+                    "segment_index": 1, "start_time": 0.0, "end_time": 3.0, "speaker": "Prof. Miller", "slide_reference": 1,
+                    "text": "Good morning class. Today we are discussing distributed consensus and the Raft algorithm."
                 },
                 {
-                    "segment_index": 2, "start_time": 35.0, "end_time": 85.0, "speaker": "Prof. Miller", "slide_reference": 1,
-                    "text": "Look at Slide 1. The slide lists partitions, latency, and crashes. An exam tip that isn't on the slide: Paxos was historically notoriously hard to implement. Raft was explicitly designed around understandability and formal leader election."
+                    "segment_index": 2, "start_time": 3.0, "end_time": 7.0, "speaker": "Prof. Miller", "slide_reference": 2,
+                    "text": "Make sure to understand leader election and log replication for the examination."
                 },
                 {
-                    "segment_index": 3, "start_time": 85.0, "end_time": 150.0, "speaker": "Prof. Miller", "slide_reference": 2,
-                    "text": "Moving to Slide 2, we have Follower, Candidate, and Leader. Notice randomized election timeouts (150ms to 300ms). Why randomized? If all nodes timeout at the exact same instant, they all vote for themselves and cause split votes repeatedly."
-                },
-                {
-                    "segment_index": 4, "start_time": 150.0, "end_time": 230.0, "speaker": "Prof. Miller", "slide_reference": 3,
-                    "text": "On Slide 3, Log Replication. When is an entry safe? An entry is committed only when the leader receives acknowledgement from a majority of nodes. Once committed, Raft guarantees the entry will never be overwritten."
-                },
-                {
-                    "segment_index": 5, "start_time": 230.0, "end_time": 310.0, "speaker": "Prof. Miller", "slide_reference": 4,
-                    "text": "Slide 4 is crucial for exams. In a 5-node cluster, if 2 nodes are partitioned off, the 3-node partition still has majority and continues serving writes. The 2-node partition cannot commit entries without quorum, avoiding split-brain."
+                    "segment_index": 3, "start_time": 7.0, "end_time": 12.0, "speaker": "Prof. Miller", "slide_reference": 4,
+                    "text": "Raft uses randomized election timeouts to avoid split-vote deadlocks and strict quorums to prevent split-brain."
                 }
             ]
-            t1 = Transcript(lecture_id=lec1.id, full_text=" ".join([s["text"] for s in t1_segs]), language="en", word_count=215)
+            t1 = Transcript(lecture_id=lec1.id, full_text=" ".join([s["text"] for s in t1_segs]), language="en", word_count=len(" ".join([s["text"] for s in t1_segs]).split()))
             db.add(t1)
             db.commit()
             db.refresh(t1)
-
             for s in t1_segs:
                 db.add(TranscriptSegment(transcript_id=t1.id, **s))
 
@@ -174,16 +167,22 @@ Raft decomposes consensus into explicit sub-problems:
         # -------------------------------------------------------------
         # LESSON 2: Database Indexing & B+ Trees Explained
         # -------------------------------------------------------------
+        lec2_path = os.path.join(audio_dir, "1_b_plus_trees.wav")
         lec2 = db.query(Lecture).filter(Lecture.user_id == student.id, Lecture.title == "Database Indexing & B+ Trees Explained").first()
-        if not lec2:
-            audio_p2 = create_audio_file("b_plus_trees.mp3")
+        if lec2:
+            lec2.audio_filename = "1_b_plus_trees.wav"
+            lec2.audio_path = lec2_path
+            lec2.audio_size_bytes = os.path.getsize(lec2_path) if os.path.exists(lec2_path) else 513698
+            lec2.audio_duration_seconds = 12.0
+            db.commit()
+        else:
             slides2 = [
                 {
                     "page": 1,
                     "title": "Why Indexing Matters in Databases",
                     "text": "Database Indexing\nFull table scans vs index lookups.\nDisk I/O cost reduction.",
                     "bullet_points": [
-                        "Linear search requires scanning all $O(N)$ data pages on disk",
+                        "Linear search requires scanning all data pages on disk",
                         "Indexing creates auxiliary structures to accelerate search",
                         "Primary goal: minimize disk I/O operations"
                     ]
@@ -193,19 +192,9 @@ Raft decomposes consensus into explicit sub-problems:
                     "title": "B+ Tree Data Structure Properties",
                     "text": "B+ Trees\nBalanced search tree.\nData pointers stored only in leaf nodes.\nLeaves linked sequentially.",
                     "bullet_points": [
-                        "Self-balancing search tree with high fan-out (order $M$)",
+                        "Self-balancing search tree with high fan-out (order M)",
                         "Internal nodes store keys and page pointers only",
                         "Leaf nodes store actual record pointers and are linked sequentially"
-                    ]
-                },
-                {
-                    "page": 3,
-                    "title": "Point Queries vs Range Queries",
-                    "text": "Query Execution\nPoint lookup: $O(\\log N)$.\nRange scans use leaf node linked list.",
-                    "bullet_points": [
-                        "Point query traverses root to leaf in $O(\\log N)$ disk reads",
-                        "Range query scans leaf nodes horizontally via linked pointers",
-                        "Hash indexes cannot efficiently support range queries"
                     ]
                 }
             ]
@@ -217,12 +206,12 @@ Raft decomposes consensus into explicit sub-problems:
                 lecturer_name="Dr. Karen Watson",
                 lecture_date=datetime.date(2026, 11, 7),
                 description="Why databases use B+ trees instead of binary search trees, internal vs leaf nodes, and range query efficiency.",
-                audio_filename="b_plus_trees.mp3",
-                audio_path=audio_p2,
-                audio_size_bytes=11500000,
-                audio_duration_seconds=300.0,
+                audio_filename="1_b_plus_trees.wav",
+                audio_path=lec2_path,
+                audio_size_bytes=os.path.getsize(lec2_path) if os.path.exists(lec2_path) else 513698,
+                audio_duration_seconds=12.0,
                 slide_filename="db_indexing_b_trees.pdf",
-                slide_page_count=3,
+                slide_page_count=2,
                 slide_extracted_text=json.dumps(slides2),
                 status="completed",
                 progress=100
@@ -233,23 +222,18 @@ Raft decomposes consensus into explicit sub-problems:
 
             t2_segs = [
                 {
-                    "segment_index": 1, "start_time": 0.0, "end_time": 45.0, "speaker": "Dr. Watson", "slide_reference": 1,
-                    "text": "Welcome class. Today we discuss database indexing. Why do we need indexes? Without an index, the database must read every single block on disk, which is painfully slow for millions of rows."
+                    "segment_index": 1, "start_time": 0.0, "end_time": 5.0, "speaker": "Dr. Watson", "slide_reference": 1,
+                    "text": "Welcome to database systems. In this lecture, we examine why database engines use B plus trees for indexing."
                 },
                 {
-                    "segment_index": 2, "start_time": 45.0, "end_time": 110.0, "speaker": "Dr. Watson", "slide_reference": 2,
-                    "text": "Look at Slide 2. Why don't we use standard Red-Black or AVL trees? In an exam, write this down: Binary trees have low fan-out, resulting in tall trees and multiple disk seeks. B+ trees have high fan-out with hundreds of keys per node, keeping tree height under 3 to 4 levels."
-                },
-                {
-                    "segment_index": 3, "start_time": 110.0, "end_time": 180.0, "speaker": "Dr. Watson", "slide_reference": 3,
-                    "text": "Slide 3 highlights the real beauty of B+ trees: the leaves form a doubly linked list. When you run `WHERE age BETWEEN 20 AND 30`, you find 20 in logarithmic time and simply walk the leaves horizontally. Hash indexes completely fail here."
+                    "segment_index": 2, "start_time": 5.0, "end_time": 12.0, "speaker": "Dr. Watson", "slide_reference": 2,
+                    "text": "We prefer B plus trees over binary search trees to maximize fan-out and minimize disk block seeks."
                 }
             ]
-            t2 = Transcript(lecture_id=lec2.id, full_text=" ".join([s["text"] for s in t2_segs]), language="en", word_count=175)
+            t2 = Transcript(lecture_id=lec2.id, full_text=" ".join([s["text"] for s in t2_segs]), language="en", word_count=len(" ".join([s["text"] for s in t2_segs]).split()))
             db.add(t2)
             db.commit()
             db.refresh(t2)
-
             for s in t2_segs:
                 db.add(TranscriptSegment(transcript_id=t2.id, **s))
 
@@ -259,15 +243,10 @@ Raft decomposes consensus into explicit sub-problems:
                 content_markdown="""# Comprehensive Study Notes: Database Indexing & B+ Trees
 **Subject:** Database Management Systems | **Lecturer:** Dr. Karen Watson
 
-## 1. High Fan-out & Disk Architecture
+## High Fan-out & Disk Architecture
 - Disks read in whole blocks (e.g. 4KB / 8KB).
 - B+ tree nodes match disk page sizes, packing hundreds of keys into a single block.
-- Tree depth stays shallow ($h \\le 4$), guaranteeing at most 3-4 I/O operations for billions of rows.
-
-## 2. Range Query Advantage
-- Internal nodes only guide search.
-- All actual record pointers reside in leaf nodes connected as a linked list.
-- Enables lightning-fast horizontal scans without re-traversing the root.""",
+- Tree depth stays shallow ($h \\le 4$), minimizing disk seeks.""",
                 is_favorite=True
             ))
 
@@ -288,9 +267,15 @@ Raft decomposes consensus into explicit sub-problems:
         # -------------------------------------------------------------
         # LESSON 3: Neural Networks & Backpropagation
         # -------------------------------------------------------------
+        lec3_path = os.path.join(audio_dir, "1_neural_networks.wav")
         lec3 = db.query(Lecture).filter(Lecture.user_id == student.id, Lecture.title == "Neural Networks & Backpropagation").first()
-        if not lec3:
-            audio_p3 = create_audio_file("neural_networks.mp3")
+        if lec3:
+            lec3.audio_filename = "1_neural_networks.wav"
+            lec3.audio_path = lec3_path
+            lec3.audio_size_bytes = os.path.getsize(lec3_path) if os.path.exists(lec3_path) else 411390
+            lec3.audio_duration_seconds = 10.0
+            db.commit()
+        else:
             slides3 = [
                 {
                     "page": 1,
@@ -300,16 +285,6 @@ Raft decomposes consensus into explicit sub-problems:
                         "Single perceptrons cannot solve non-linear problems like XOR",
                         "Multi-layer perceptrons (MLP) introduce hidden layers",
                         "Non-linear activation functions (ReLU, Sigmoid, Tanh)"
-                    ]
-                },
-                {
-                    "page": 2,
-                    "title": "The Backpropagation Algorithm",
-                    "text": "Backpropagation\nChain rule of calculus.\nGradient descent weight updates.\nLoss minimization.",
-                    "bullet_points": [
-                        "Forward pass computes predictions and loss $\\mathcal{L}$",
-                        "Backward pass applies chain rule to compute $\\frac{\\partial \\mathcal{L}}{\\partial W}$",
-                        "Weights updated in opposite direction of gradient: $W \\leftarrow W - \\eta \\nabla W$"
                     ]
                 }
             ]
@@ -321,12 +296,12 @@ Raft decomposes consensus into explicit sub-problems:
                 lecturer_name="Prof. Elena Rostova",
                 lecture_date=datetime.date(2026, 11, 5),
                 description="Architecture of multi-layer perceptrons, forward propagation, calculus chain rule, and gradient descent weight updates.",
-                audio_filename="neural_networks.mp3",
-                audio_path=audio_p3,
-                audio_size_bytes=9800000,
-                audio_duration_seconds=280.0,
+                audio_filename="1_neural_networks.wav",
+                audio_path=lec3_path,
+                audio_size_bytes=os.path.getsize(lec3_path) if os.path.exists(lec3_path) else 411390,
+                audio_duration_seconds=10.0,
                 slide_filename="neural_networks_slides.pdf",
-                slide_page_count=2,
+                slide_page_count=1,
                 slide_extracted_text=json.dumps(slides3),
                 status="completed",
                 progress=100
@@ -337,19 +312,14 @@ Raft decomposes consensus into explicit sub-problems:
 
             t3_segs = [
                 {
-                    "segment_index": 1, "start_time": 0.0, "end_time": 50.0, "speaker": "Prof. Rostova", "slide_reference": 1,
-                    "text": "Hello everyone. Today we examine backpropagation. Many students find the math daunting, but it is fundamentally just the multivariable calculus chain rule applied backwards through network layers."
-                },
-                {
-                    "segment_index": 2, "start_time": 50.0, "end_time": 130.0, "speaker": "Prof. Rostova", "slide_reference": 2,
-                    "text": "Notice Slide 2. During the forward pass, activations flow left to right. Then we compute the loss. In backprop, we compute partial derivatives of loss with respect to every weight. The learning rate eta controls our step size."
+                    "segment_index": 1, "start_time": 0.0, "end_time": 10.0, "speaker": "Prof. Rostova", "slide_reference": 1,
+                    "text": "Hello everyone. Today we cover artificial neural networks and the backpropagation algorithm using the multivariable calculus chain rule."
                 }
             ]
-            t3 = Transcript(lecture_id=lec3.id, full_text=" ".join([s["text"] for s in t3_segs]), language="en", word_count=130)
+            t3 = Transcript(lecture_id=lec3.id, full_text=" ".join([s["text"] for s in t3_segs]), language="en", word_count=len(" ".join([s["text"] for s in t3_segs]).split()))
             db.add(t3)
             db.commit()
             db.refresh(t3)
-
             for s in t3_segs:
                 db.add(TranscriptSegment(transcript_id=t3.id, **s))
 
@@ -362,9 +332,8 @@ Raft decomposes consensus into explicit sub-problems:
 ## Key Mathematical Pipeline
 1. **Forward Pass:** Compute $z = W x + b$ and activation $a = \\sigma(z)$.
 2. **Loss Computation:** $\\mathcal{L}(y, \\hat{y})$ measures prediction error.
-3. **Chain Rule:** Propagate error gradients backwards:
-   $$\\frac{\\partial \\mathcal{L}}{\\partial W} = \\frac{\\partial \\mathcal{L}}{\\partial a} \\cdot \\frac{\\partial a}{\\partial z} \\cdot \\frac{\\partial z}{\\partial W}$$
-4. **Gradient Step:** $W \\leftarrow W - \\eta \\frac{\\partial \\mathcal{L}}{\\partial W}$.""",
+3. **Chain Rule:** Propagate error gradients backwards.
+4. **Gradient Step:** $W \\leftarrow W - \\eta \\nabla W$.""",
                 is_favorite=True
             ))
 
@@ -377,7 +346,7 @@ Raft decomposes consensus into explicit sub-problems:
             ))
             db.commit()
 
-        print("Successfully seeded multiple university lessons with audio, slides, transcripts, notes, and quiz questions!")
+        print("Database updated with real, authentic audio files on disk!")
 
     except Exception as e:
         print(f"Error seeding database: {e}")

@@ -35,6 +35,9 @@ backend/uploads/exports/*
 !backend/uploads/audio/.gitkeep
 !backend/uploads/slides/.gitkeep
 !backend/uploads/exports/.gitkeep
+test.wav
+test_voice.wav
+converted_test.wav
 
 # Environment variables
 .env

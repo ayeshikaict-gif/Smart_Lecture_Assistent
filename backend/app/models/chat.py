@@ -20,3 +20,13 @@ class ChatMessage(Base):
     # Relationships
     lecture = relationship("Lecture", back_populates="chat_messages")
     user = relationship("User", back_populates="chat_messages")
+
+
+class AssistantMessage(Base):
+    __tablename__ = "assistant_messages"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    role = Column(String(20), nullable=False)  # "user" or "assistant"
+    content = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)

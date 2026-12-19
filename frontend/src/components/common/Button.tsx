@@ -2,7 +2,7 @@ import React from 'react';
 import { Loader2 } from 'lucide-react';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'danger' | 'outline' | 'ghost';
+  variant?: 'primary' | 'secondary' | 'sage' | 'amber' | 'danger' | 'outline' | 'ghost';
   size?: 'sm' | 'md' | 'lg';
   isLoading?: boolean;
   leftIcon?: React.ReactNode;
@@ -20,20 +20,23 @@ export const Button: React.FC<ButtonProps> = ({
   disabled,
   ...props
 }) => {
-  const baseStyles = 'inline-flex items-center justify-center font-medium rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
+  const baseStyles =
+    'inline-flex items-center justify-center font-medium rounded-lg transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#192D35]/40 focus-visible:ring-offset-1 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer select-none';
 
   const variants = {
-    primary: 'bg-[#20B8A6] hover:bg-[#159C8C] text-white focus:ring-[#20B8A6]/50 shadow-sm',
-    secondary: 'bg-[#172B4D] hover:bg-[#0E1D33] text-white focus:ring-[#172B4D]/50 shadow-sm',
-    outline: 'border border-[#E2E8F0] hover:bg-[#F1F5F9] text-[#1E293B] bg-white focus:ring-gray-300',
-    danger: 'bg-[#DC2626] hover:bg-[#B91C1C] text-white focus:ring-[#DC2626]/50 shadow-sm',
-    ghost: 'hover:bg-[#F1F5F9] text-[#64748B] hover:text-[#1E293B] focus:ring-gray-200',
+    primary: 'bg-[#192D35] hover:bg-[#233D47] text-white border border-[#192D35]',
+    secondary: 'bg-[#DCE6E2] hover:bg-[#CBDAD4] text-[#192D35] border border-[#C6D5CF]',
+    sage: 'bg-[#A9BDAE] hover:bg-[#97AF9D] text-[#192D35] border border-[#96AC9B]',
+    amber: 'bg-[#D6A875] hover:bg-[#C99862] text-[#192D35] border border-[#C59660]',
+    outline: 'bg-white hover:bg-[#FAF9F5] text-[#192D35] border border-[#DDDAD0] hover:border-[#A9BDAE]',
+    danger: 'bg-[#A63A3A] hover:bg-[#8E2F2F] text-white border border-[#A63A3A]',
+    ghost: 'bg-transparent hover:bg-[#DCE6E2]/55 text-[#66746F] hover:text-[#192D35]',
   };
 
   const sizes = {
-    sm: 'text-xs px-2.5 py-1.5 gap-1.5',
+    sm: 'text-xs px-3 py-1.5 gap-1.5',
     md: 'text-sm px-4 py-2 gap-2',
-    lg: 'text-base px-5 py-2.5 gap-2.5',
+    lg: 'text-sm px-5 py-2.5 gap-2',
   };
 
   return (

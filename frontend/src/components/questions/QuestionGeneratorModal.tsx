@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { HelpCircle, Sparkles } from 'lucide-react';
+import { Sparkles, AlertCircle } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
 import { Question, QuestionType, Difficulty } from '../../types';
@@ -10,7 +10,7 @@ interface QuestionGeneratorModalProps {
   onClose: () => void;
   lectureId: number;
   lectureTitle: string;
-  onQuestionsGenerated: (newQuestions: Question[]) => void;
+  onQuestionsGenerated: (questions: Question[]) => void;
 }
 
 export const QuestionGeneratorModal: React.FC<QuestionGeneratorModalProps> = ({
@@ -22,7 +22,7 @@ export const QuestionGeneratorModal: React.FC<QuestionGeneratorModalProps> = ({
 }) => {
   const [questionType, setQuestionType] = useState<QuestionType>('multiple_choice');
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
-  const [count, setCount] = useState<number>(5);
+  const [count, setCount] = useState(5);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,36 +30,40 @@ export const QuestionGeneratorModal: React.FC<QuestionGeneratorModalProps> = ({
     setIsLoading(true);
     setError(null);
     try {
-      const questions = await api.post<Question[]>(`/questions/generate/${lectureId}`, {
+      const created = await api.post<Question[]>(`/questions/generate/${lectureId}`, {
         question_type: questionType,
-        count,
         difficulty,
+        count,
       });
-      onQuestionsGenerated(questions);
+      onQuestionsGenerated(created);
       onClose();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to generate questions.';
-      setError(msg);
+      setError(err instanceof Error ? err.message : 'Failed to generate practice questions.');
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Generate Practice Questions" maxWidth="md">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Generate Practice Questions"
+      subtitle={lectureTitle}
+      maxWidth="md"
+    >
       <div className="space-y-4">
-        <p className="text-xs text-[#64748B]">
-          Generate exam preparation questions for <strong className="text-[#172B4D]">{lectureTitle}</strong>:
-        </p>
-
         {error && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-600">
-            {error}
+          <div className="p-3 bg-[#F9EAEA] border border-[#E8C5C5] rounded-lg flex items-center gap-2 text-xs text-[#9A3434]">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
           </div>
         )}
 
         <div>
-          <label className="block text-xs font-semibold text-[#172B4D] mb-1.5">Question Format</label>
+          <label className="block text-xs font-semibold text-[#192D35] mb-1.5">
+            Question Format
+          </label>
           <div className="grid grid-cols-2 gap-2">
             {[
               { id: 'multiple_choice', label: 'Multiple Choice (MCQ)' },
@@ -73,8 +77,8 @@ export const QuestionGeneratorModal: React.FC<QuestionGeneratorModalProps> = ({
                 onClick={() => setQuestionType(t.id as QuestionType)}
                 className={`p-2.5 rounded-lg border text-xs font-medium text-left transition-colors cursor-pointer ${
                   questionType === t.id
-                    ? 'border-[#20B8A6] bg-[#E8FAF8] text-[#172B4D]'
-                    : 'border-[#E2E8F0] bg-white text-[#64748B] hover:bg-[#F8FAFC]'
+                    ? 'border-[#192D35] bg-[#EEF3F1] text-[#192D35] font-semibold'
+                    : 'border-[#DDDAD0] bg-white text-[#66746F] hover:bg-[#FAF9F5]'
                 }`}
               >
                 {t.label}
@@ -85,24 +89,28 @@ export const QuestionGeneratorModal: React.FC<QuestionGeneratorModalProps> = ({
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-semibold text-[#172B4D] mb-1.5">Difficulty Level</label>
+            <label className="block text-xs font-semibold text-[#192D35] mb-1.5">
+              Difficulty Level
+            </label>
             <select
               value={difficulty}
               onChange={(e) => setDifficulty(e.target.value as Difficulty)}
-              className="w-full text-xs p-2.5 border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-1 focus:ring-[#20B8A6] focus:border-[#20B8A6] bg-white text-[#1E293B]"
+              className="w-full text-xs font-medium p-2.5 bg-[#FAF9F5] border border-[#DDDAD0] rounded-lg focus:outline-none focus:bg-white focus:border-[#192D35] text-[#192D35]"
             >
-              <option value="easy">Easy (Definitions & Recall)</option>
-              <option value="medium">Medium (Concepts & Analysis)</option>
-              <option value="hard">Hard (Trade-offs & Edge cases)</option>
+              <option value="easy">Easy (Recall)</option>
+              <option value="medium">Medium (Analysis)</option>
+              <option value="hard">Hard (Application)</option>
             </select>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#172B4D] mb-1.5">Number of Questions</label>
+            <label className="block text-xs font-semibold text-[#192D35] mb-1.5">
+              Number of Questions
+            </label>
             <select
               value={count}
               onChange={(e) => setCount(parseInt(e.target.value))}
-              className="w-full text-xs p-2.5 border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-1 focus:ring-[#20B8A6] focus:border-[#20B8A6] bg-white text-[#1E293B]"
+              className="w-full text-xs font-medium p-2.5 bg-[#FAF9F5] border border-[#DDDAD0] rounded-lg focus:outline-none focus:bg-white focus:border-[#192D35] text-[#192D35]"
             >
               <option value={3}>3 Questions</option>
               <option value={5}>5 Questions</option>
@@ -112,7 +120,11 @@ export const QuestionGeneratorModal: React.FC<QuestionGeneratorModalProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E2E8F0]">
+        <p className="text-[11px] text-[#66746F]">
+          Practice questions are generated strictly from your lecture content for self-assessment.
+        </p>
+
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#EAE7DE]">
           <Button variant="outline" size="sm" onClick={onClose} disabled={isLoading}>
             Cancel
           </Button>

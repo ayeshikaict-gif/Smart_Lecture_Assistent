@@ -1,4 +1,5 @@
-const API_BASE = '/api';
+const RAW_API_ORIGIN = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+export const API_BASE = RAW_API_ORIGIN ? `${RAW_API_ORIGIN}/api` : '/api';
 
 class ApiClient {
   private getToken(): string | null {

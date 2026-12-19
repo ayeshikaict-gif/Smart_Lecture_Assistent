@@ -1,46 +1,110 @@
 @import "tailwindcss";
 
 @theme {
-  --color-navy: #172B4D;
-  --color-navy-dark: #0E1D33;
-  --color-navy-light: #243C66;
-  --color-teal: #20B8A6;
-  --color-teal-dark: #159C8C;
-  --color-teal-light: #44D7C5;
-  --color-teal-subtle: #E8FAF8;
-  --color-surface: #F7F9FC;
-  --color-card: #FFFFFF;
-  --color-text-main: #1E293B;
-  --color-text-secondary: #64748B;
-  --color-border-ui: #E2E8F0;
-  --color-success: #16A34A;
-  --color-warning: #F59E0B;
-  --color-error: #DC2626;
+  /* Calm Academic Intelligence Color System */
+  --color-forest: #192D35;
+  --color-forest-hover: #233D47;
+  --color-forest-deep: #112026;
+  --color-ivory: #F4F2EA;
+  --color-ivory-paper: #FAF9F5;
+  --color-sage: #A9BDAE;
+  --color-sage-deep: #4A6856;
+  --color-amber: #D6A875;
+  --color-amber-deep: #8A5E2E;
+  --color-amber-soft: #FBF4EB;
+  --color-mist: #DCE6E2;
+  --color-mist-soft: #EEF3F1;
+  --color-graphite: #66746F;
+  --color-border-warm: #DDDAD0;
+  --color-border-hairline: #E8E5DC;
 
+  --color-success: #2F6F4E;
+  --color-warning: #A86F2C;
+  --color-error: #A63A3A;
+
+  --font-heading: 'Manrope', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+:root {
+  --bg-app: #F4F2EA;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #FAF9F5;
+  --bg-mist: #DCE6E2;
+  --text-primary: #192D35;
+  --text-secondary: #66746F;
+  --accent-sage: #A9BDAE;
+  --accent-amber: #D6A875;
+  --border-default: #DDDAD0;
 }
 
 body {
   margin: 0;
   padding: 0;
-  background-color: #F7F9FC;
-  color: #1E293B;
+  background-color: var(--bg-app);
+  color: var(--text-primary);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Custom scrollbars */
+h1, h2, h3, h4, .font-heading {
+  font-family: var(--font-heading);
+}
+
+/* Subtle editorial scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #F1F5F9;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
-  border-radius: 3px;
+  background: #C9C6BC;
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
+  background: #8B9B94;
+}
+
+/* Focus ring consistency */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #192D35;
+  outline-offset: 2px;
+}
+
+/* Subtle notebook reading column */
+.reading-column {
+  max-width: 72ch;
+}
+
+/* Custom thin range scrubber for audio player */
+input[type="range"].academic-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+input[type="range"].academic-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+}
+input[type="range"].academic-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 14px;
+  width: 14px;
+  border-radius: 9999px;
+  background: #D6A875;
+  border: 2px solid #192D35;
+  margin-top: -5px;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+input[type="range"].academic-range::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
 }

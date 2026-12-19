@@ -1,125 +1,109 @@
-import React, { useState } from 'react';
-import { Settings as SettingsIcon, Key, Server, Database, Shield, CheckCircle2, Info, Sparkles } from 'lucide-react';
-import { Card } from '../../components/common/Card';
-import { Button } from '../../components/common/Button';
+import React from 'react';
+import { Key, Database, Shield, Cpu } from 'lucide-react';
 import { Badge } from '../../components/common/Badge';
 
 export const SettingsPage: React.FC = () => {
-  const [savedSuccess, setSavedSuccess] = useState(false);
-
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-xl sm:text-2xl font-bold text-[#172B4D] tracking-tight">
-          System Settings & AI Configuration
+    <div className="max-w-4xl space-y-6">
+      <div className="pb-5 border-b border-[#DDDAD0]">
+        <p className="text-xs font-medium uppercase tracking-[0.12em] text-[#66746F]">
+          Configuration
+        </p>
+        <h1 className="font-heading text-2xl sm:text-3xl font-bold text-[#192D35] tracking-tight mt-1">
+          System Settings
         </h1>
-        <p className="text-xs text-[#64748B] mt-0.5">
-          Configure AI speech recognition, LLM providers, and system parameters
+        <p className="text-sm text-[#66746F] mt-1">
+          Overview of speech-to-text transcription, AI synthesis engines, and secure backend storage.
         </p>
       </div>
 
-      {savedSuccess && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-2 text-xs text-emerald-700">
-          <CheckCircle2 className="w-4 h-4" />
-          <span>Configuration saved successfully.</span>
-        </div>
-      )}
-
-      {/* AI Engine Status Card */}
-      <Card>
-        <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#F1F5F9]">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-[#20B8A6]" />
-            <h3 className="text-sm font-bold text-[#172B4D]">AI Speech & Language Engine</h3>
+      {/* AI Engine Status */}
+      <section className="bg-white rounded-xl border border-[#DDDAD0] p-6">
+        <div className="flex items-center justify-between pb-4 mb-4 border-b border-[#EAE7DE]">
+          <div className="flex items-center gap-2.5">
+            <Cpu className="w-4 h-4 text-[#192D35]" />
+            <h2 className="font-heading text-sm font-bold text-[#192D35]">
+              Speech &amp; Academic Synthesis Engines
+            </h2>
           </div>
-          <Badge variant="success">Engine Operational</Badge>
+          <Badge variant="success" size="sm">Operational</Badge>
         </div>
 
-        <p className="text-xs text-[#334155] leading-relaxed mb-4">
-          Smart Lecture Assistant supports multiple AI providers for speech-to-text transcription (Whisper) and educational notes generation.
-          The backend automatically connects to configured API keys or operates via the intelligent domain academic synthesis engine for instant zero-cost local testing.
+        <p className="text-sm text-[#66746F] leading-relaxed mb-5">
+          Smart Lecture Assistant supports cloud Whisper and LLM providers when configured on the backend, alongside its built-in FFmpeg + SpeechRecognition chunking pipeline for zero-cost local operation.
         </p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs space-y-1">
-            <span className="font-bold text-[#172B4D] block">OpenAI Whisper & GPT</span>
-            <span className="text-[#64748B] text-[11px] block">Model: whisper-1 & gpt-4o-mini</span>
-            <span className="text-emerald-600 font-semibold text-[11px]">Supported in backend</span>
-          </div>
-
-          <div className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs space-y-1">
-            <span className="font-bold text-[#172B4D] block">Groq Cloud Whisper</span>
-            <span className="text-[#64748B] text-[11px] block">Model: whisper-large-v3</span>
-            <span className="text-emerald-600 font-semibold text-[11px]">Supported in backend</span>
-          </div>
-
-          <div className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs space-y-1">
-            <span className="font-bold text-[#172B4D] block">Domain Academic Engine</span>
-            <span className="text-[#64748B] text-[11px] block">Slide extraction & synthesis</span>
-            <span className="text-emerald-600 font-semibold text-[11px]">Zero-cost local mode</span>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          {[
+            ['OpenAI Whisper & GPT', 'whisper-1 & gpt-4o-mini', 'Optional API key'],
+            ['Groq Whisper & Llama', 'whisper-large-v3 & llama-3.3', 'Optional API key'],
+            ['Local Academic Pipeline', 'FFmpeg + SpeechRecognition', 'Active default'],
+          ].map(([name, detail, status]) => (
+            <div key={name} className="p-4 rounded-lg bg-[#FAF9F5] border border-[#E8E5DC]">
+              <p className="font-heading text-xs font-bold text-[#192D35]">{name}</p>
+              <p className="text-xs text-[#66746F] mt-1">{detail}</p>
+              <p className="text-[11px] font-semibold text-[#4A6856] mt-2">{status}</p>
+            </div>
+          ))}
         </div>
-      </Card>
+      </section>
 
-      {/* Backend Environment Setup Guide */}
-      <Card>
-        <div className="flex items-center gap-2 pb-3 mb-4 border-b border-[#F1F5F9]">
-          <Key className="w-5 h-5 text-[#172B4D]" />
-          <h3 className="text-sm font-bold text-[#172B4D]">API Keys & Security Configuration</h3>
+      {/* API Keys Security */}
+      <section className="bg-white rounded-xl border border-[#DDDAD0] p-6">
+        <div className="flex items-center gap-2.5 pb-4 mb-4 border-b border-[#EAE7DE]">
+          <Key className="w-4 h-4 text-[#192D35]" />
+          <h2 className="font-heading text-sm font-bold text-[#192D35]">
+            Backend Environment Configuration
+          </h2>
         </div>
 
-        <div className="p-4 bg-[#E8FAF8] border border-[#B8F0E8] rounded-xl text-xs text-[#1E293B] space-y-2 mb-4">
-          <div className="flex items-center gap-2 text-[#159C8C] font-bold">
-            <Shield className="w-4 h-4" />
-            <span>Strict University Security Standards</span>
+        <div className="p-4 rounded-lg bg-[#EEF3F1] border border-[#D2DFDA] mb-4">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#192D35] mb-1">
+            <Shield className="w-4 h-4 text-[#4A6856]" />
+            <span>Secret Key Isolation</span>
           </div>
-          <p className="text-[11px] text-[#334155] leading-relaxed">
-            In compliance with production software engineering standards, API keys are never exposed in frontend browser code or client bundles.
-            Configure API keys securely in the backend <code className="bg-white px-1.5 py-0.5 rounded border border-[#CBD5E1]">backend/.env</code> file:
+          <p className="text-xs text-[#66746F] leading-relaxed">
+            API credentials are never stored in browser code. Configure optional keys securely inside{' '}
+            <code className="px-1.5 py-0.5 rounded bg-white border border-[#DDDAD0] text-[#192D35]">
+              backend/.env
+            </code>
+            .
           </p>
         </div>
 
-        <div className="bg-[#0E1D33] text-[#A6C5E2] font-mono text-xs p-4 rounded-xl space-y-1 overflow-x-auto">
-          <p className="text-[#64748B]"># backend/.env</p>
-          <p><span className="text-[#20B8A6]">OPENAI_API_KEY</span>=&quot;your-openai-api-key-here&quot;</p>
-          <p><span className="text-[#20B8A6]">GROQ_API_KEY</span>=&quot;your-groq-api-key-here&quot;</p>
-          <p><span className="text-[#20B8A6]">DATABASE_URL</span>=&quot;sqlite:///./smart_lecture.db&quot; <span className="text-[#64748B]"># Or postgresql://...</span></p>
+        <pre className="bg-[#192D35] text-[#DCE6E2] font-mono text-xs p-4 rounded-lg overflow-x-auto leading-relaxed">
+{`# backend/.env
+OPENAI_API_KEY="your-openai-api-key"
+GROQ_API_KEY="your-groq-api-key"
+DATABASE_URL="sqlite:///./smart_lecture.db"  # or postgresql://...`}
+        </pre>
+      </section>
+
+      {/* Storage Architecture */}
+      <section className="bg-white rounded-xl border border-[#DDDAD0] p-6">
+        <div className="flex items-center gap-2.5 pb-4 mb-4 border-b border-[#EAE7DE]">
+          <Database className="w-4 h-4 text-[#192D35]" />
+          <h2 className="font-heading text-sm font-bold text-[#192D35]">
+            Database &amp; Document Export Services
+          </h2>
         </div>
-      </Card>
 
-      {/* Database & Storage Status */}
-      <Card>
-        <div className="flex items-center gap-2 pb-3 mb-4 border-b border-[#F1F5F9]">
-          <Database className="w-5 h-5 text-[#172B4D]" />
-          <h3 className="text-sm font-bold text-[#172B4D]">Database & File Storage Architecture</h3>
+        <div className="divide-y divide-[#EAE7DE]">
+          {[
+            ['Relational Database', 'SQLAlchemy ORM with Alembic migration support', 'Active'],
+            ['PDF Slide Extraction', 'Page-by-page slide title and bullet extraction via PyPDF', 'Active'],
+            ['PDF Study Exporter', 'ReportLab academic notes and exam sheets generator', 'Active'],
+          ].map(([title, desc, badge]) => (
+            <div key={title} className="py-3.5 first:pt-0 last:pb-0 flex items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-semibold text-[#192D35]">{title}</p>
+                <p className="text-xs text-[#66746F]">{desc}</p>
+              </div>
+              <Badge variant="sage" size="sm">{badge}</Badge>
+            </div>
+          ))}
         </div>
-
-        <div className="space-y-3 text-xs text-[#334155]">
-          <div className="flex items-center justify-between p-3 bg-[#F8FAFC] rounded-lg border border-[#E2E8F0]">
-            <div>
-              <p className="font-bold text-[#172B4D]">Relational Database Engine</p>
-              <p className="text-[11px] text-[#64748B]">SQLAlchemy ORM with Alembic schema migration support</p>
-            </div>
-            <Badge variant="teal">Active</Badge>
-          </div>
-
-          <div className="flex items-center justify-between p-3 bg-[#F8FAFC] rounded-lg border border-[#E2E8F0]">
-            <div>
-              <p className="font-bold text-[#172B4D]">PDF Document Text Extraction</p>
-              <p className="text-[11px] text-[#64748B]">PyPDF / PyMuPDF page-by-page slide parser</p>
-            </div>
-            <Badge variant="success">Operational</Badge>
-          </div>
-
-          <div className="flex items-center justify-between p-3 bg-[#F8FAFC] rounded-lg border border-[#E2E8F0]">
-            <div>
-              <p className="font-bold text-[#172B4D]">Automated PDF Study Material Exporter</p>
-              <p className="text-[11px] text-[#64748B]">ReportLab document generator for revision sheets & Q&A</p>
-            </div>
-            <Badge variant="success">Operational</Badge>
-          </div>
-        </div>
-      </Card>
+      </section>
     </div>
   );
 };

@@ -120,7 +120,7 @@ export interface Citation {
 
 export interface ChatMessage {
   id: number;
-  lecture_id: number;
+  lecture_id?: number | null;
   role: 'user' | 'assistant';
   content: string;
   citations?: Citation[];

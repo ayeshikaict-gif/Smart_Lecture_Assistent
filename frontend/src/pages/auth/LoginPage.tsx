@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Sparkles, Mail, Lock, ArrowRight, AlertCircle, Info } from 'lucide-react';
+import { BookMarked, Mail, Lock, ArrowRight, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../../components/common/Button';
 
@@ -34,64 +34,62 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F9FC] flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <div className="w-12 h-12 rounded-xl bg-[#20B8A6] flex items-center justify-center text-white mx-auto shadow-sm mb-3">
-          <Sparkles className="w-6 h-6" />
+    <div className="min-h-screen bg-[#F4F2EA] flex flex-col justify-center px-4 py-12">
+      <div className="w-full max-w-sm mx-auto">
+        {/* Simple Brand Header */}
+        <div className="flex flex-col items-center text-center mb-7">
+          <div className="w-10 h-10 rounded-xl bg-[#192D35] text-[#A9BDAE] flex items-center justify-center mb-3">
+            <BookMarked className="w-5 h-5" />
+          </div>
+          <h1 className="font-heading text-xl font-bold text-[#192D35] tracking-tight">
+            Smart Lecture Assistant
+          </h1>
         </div>
-        <h2 className="text-2xl font-extrabold text-[#172B4D] tracking-tight">
-          Smart Lecture Assistant
-        </h2>
-        <p className="mt-1 text-xs text-[#64748B]">
-          AI-Powered Lecture Transcription, Note Generation & Exam Preparation
-        </p>
-      </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4">
-        <div className="bg-white py-8 px-6 shadow-sm rounded-2xl border border-[#E2E8F0] sm:px-10">
-          <h3 className="text-lg font-bold text-[#172B4D] mb-1">Welcome back</h3>
-          <p className="text-xs text-[#64748B] mb-6">
-            Sign in to access your lecture recordings, notes, and study assistant.
-          </p>
+        {/* Clean Sign-In Card */}
+        <div className="bg-white rounded-xl border border-[#DDDAD0] p-6 sm:p-7">
+          <h2 className="font-heading text-lg font-bold text-[#192D35] mb-5">
+            Sign in
+          </h2>
 
           {error && (
-            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 text-xs text-red-600">
-              <AlertCircle className="w-4 h-4 shrink-0" />
+            <div className="mb-4 p-3 bg-[#F9EAEA] border border-[#E8C5C5] rounded-lg flex items-start gap-2 text-xs text-[#9A3434]">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-[#172B4D] mb-1">
-                Student Email
+              <label className="block text-xs font-semibold text-[#192D35] mb-1.5">
+                Email
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]" />
+                <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#66746F]" />
                 <input
                   type="email"
                   required
                   placeholder="student@university.edu"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-9 pr-3.5 py-2 text-xs sm:text-sm bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#20B8A6]/30 focus:border-[#20B8A6] text-[#1E293B]"
+                  className="w-full pl-9 pr-3 py-2 text-sm bg-[#FAF9F5] border border-[#DDDAD0] rounded-lg focus:outline-none focus:bg-white focus:border-[#192D35] text-[#192D35] transition-colors"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#172B4D] mb-1">
+              <label className="block text-xs font-semibold text-[#192D35] mb-1.5">
                 Password
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]" />
+                <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#66746F]" />
                 <input
                   type="password"
                   required
-                  placeholder="••••••••"
+                  placeholder="Enter password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-9 pr-3.5 py-2 text-xs sm:text-sm bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#20B8A6]/30 focus:border-[#20B8A6] text-[#1E293B]"
+                  className="w-full pl-9 pr-3 py-2 text-sm bg-[#FAF9F5] border border-[#DDDAD0] rounded-lg focus:outline-none focus:bg-white focus:border-[#192D35] text-[#192D35] transition-colors"
                 />
               </div>
             </div>
@@ -99,7 +97,8 @@ export const LoginPage: React.FC = () => {
             <Button
               type="submit"
               variant="primary"
-              className="w-full mt-2"
+              size="md"
+              className="w-full mt-1"
               isLoading={isLoading}
               rightIcon={<ArrowRight className="w-4 h-4" />}
             >
@@ -107,28 +106,26 @@ export const LoginPage: React.FC = () => {
             </Button>
           </form>
 
-          {/* Demo account helper box */}
-          <div className="mt-6 p-3 bg-[#E8FAF8] border border-[#B8F0E8] rounded-xl text-xs flex items-center justify-between">
-            <div className="flex items-center gap-2 text-[#159C8C]">
-              <Info className="w-4 h-4 shrink-0" />
-              <span className="font-medium">Need demo login credentials?</span>
-            </div>
+          <div className="mt-4 pt-4 border-t border-[#EAE7DE]">
             <button
               type="button"
               onClick={handleDemoFill}
-              className="text-xs font-bold text-[#172B4D] hover:underline cursor-pointer"
+              className="w-full py-2 px-3 rounded-lg bg-[#EEF3F1] hover:bg-[#DCE6E2] text-xs font-medium text-[#192D35] transition-colors cursor-pointer"
             >
-              Auto-fill
+              Use demo account
             </button>
           </div>
-
-          <div className="mt-6 text-center text-xs text-[#64748B]">
-            Don&apos;t have an account?{' '}
-            <Link to="/register" className="font-semibold text-[#20B8A6] hover:underline">
-              Create student account
-            </Link>
-          </div>
         </div>
+
+        <p className="mt-5 text-center text-xs text-[#66746F]">
+          Don&apos;t have an account?{' '}
+          <Link
+            to="/register"
+            className="font-semibold text-[#192D35] hover:underline"
+          >
+            Sign up
+          </Link>
+        </p>
       </div>
     </div>
   );

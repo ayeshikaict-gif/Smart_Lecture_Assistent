@@ -1,34 +1,33 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
-  CheckCircle2,
   FileText,
   HelpCircle,
   Clock,
   Upload,
-  Bot,
+  MessageSquare,
   ArrowRight,
-  Sparkles,
+  Headphones,
+  Presentation,
   Calendar,
-  Layers,
-  Activity as ActivityIcon,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { Card } from '../../components/common/Card';
 import { Button } from '../../components/common/Button';
 import { Badge } from '../../components/common/Badge';
-import { Loader } from '../../components/common/Loader';
+import { SkeletonBlock } from '../../components/common/Loader';
 import { EmptyState } from '../../components/common/EmptyState';
-import { DashboardStats, Lecture, Activity } from '../../types';
+import { Lecture, Activity } from '../../types';
 import { api } from '../../services/api';
 
 export const DashboardPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [recentLectures, setRecentLectures] = useState<Lecture[]>([]);
+  const [lectures, setLectures] = useState<Lecture[]>([]);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -36,13 +35,11 @@ export const DashboardPage: React.FC = () => {
     const fetchDashboardData = async () => {
       setIsLoading(true);
       try {
-        const [statsData, lecturesData, activitiesData] = await Promise.all([
-          api.get<DashboardStats>('/stats/dashboard'),
+        const [lecturesData, activitiesData] = await Promise.all([
           api.get<Lecture[]>('/lectures'),
           api.get<Activity[]>('/stats/activities?limit=6'),
         ]);
-        setStats(statsData);
-        setRecentLectures(lecturesData.slice(0, 4));
+        setLectures(lecturesData);
         setActivities(activitiesData);
       } catch (err) {
         console.error('Failed to load dashboard:', err);
@@ -53,242 +50,303 @@ export const DashboardPage: React.FC = () => {
     fetchDashboardData();
   }, []);
 
-  if (isLoading) {
-    return <Loader label="Loading your personalized study dashboard..." />;
-  }
+  const greeting = useMemo(() => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 18) return 'Good afternoon';
+    return 'Good evening';
+  }, []);
 
-  const statCards = [
-    {
-      title: 'Total Lectures',
-      value: stats?.total_lectures ?? 0,
-      icon: BookOpen,
-      color: 'text-[#172B4D]',
-      bgColor: 'bg-[#EBF1FA]',
-    },
-    {
-      title: 'Processed Lectures',
-      value: stats?.processed_lectures ?? 0,
-      icon: CheckCircle2,
-      color: 'text-[#16A34A]',
-      bgColor: 'bg-[#DCFCE7]',
-    },
-    {
-      title: 'Total Study Notes',
-      value: stats?.total_study_notes ?? 0,
-      icon: FileText,
-      color: 'text-[#20B8A6]',
-      bgColor: 'bg-[#E8FAF8]',
-    },
-    {
-      title: 'Generated Questions',
-      value: stats?.generated_questions ?? 0,
-      icon: HelpCircle,
-      color: 'text-[#D97706]',
-      bgColor: 'bg-[#FEF3C7]',
-    },
-  ];
+  const formatDuration = (secs?: number) => {
+    if (!secs) return 'Audio attached';
+    const hrs = Math.floor(secs / 3600);
+    const mins = Math.floor((secs % 3600) / 60);
+    const rem = Math.floor(secs % 60);
+    if (hrs > 0) return `${hrs}h ${mins}m`;
+    if (mins > 0) return `${mins}m ${rem}s`;
+    return `${rem}s`;
+  };
+
+  const continueLecture = lectures[0] || null;
+  const recentLectures = lectures.slice(0, 5);
+
+  if (isLoading) {
+    return (
+      <div className="space-y-8">
+        <div className="space-y-2">
+          <SkeletonBlock className="h-4 w-32" />
+          <SkeletonBlock className="h-8 w-80" />
+        </div>
+        <SkeletonBlock className="h-56 w-full rounded-xl" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <SkeletonBlock className="lg:col-span-7 h-72 rounded-xl" />
+          <SkeletonBlock className="lg:col-span-5 h-72 rounded-xl" />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
-      {/* 1. Welcome Section */}
-      <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[#E2E8F0] shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
-        <div className="relative z-10">
-          <span className="text-[11px] font-bold text-[#20B8A6] uppercase tracking-wider bg-[#E8FAF8] px-2.5 py-1 rounded-full border border-[#B8F0E8]">
-            Study Dashboard
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#172B4D] tracking-tight mt-2">
-            Welcome back, {user?.full_name?.split(' ')[0] || 'Student'}!
+      {/* Editorial Greeting Band */}
+      <section className="flex flex-col md:flex-row md:items-end justify-between gap-5 pb-6 border-b border-[#DDDAD0]">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-[0.12em] text-[#66746F]">
+            {new Date().toLocaleDateString(undefined, {
+              weekday: 'long',
+              month: 'long',
+              day: 'numeric',
+            })}
+          </p>
+          <h1 className="font-heading text-2xl sm:text-3xl font-bold text-[#192D35] tracking-tight mt-1">
+            {greeting}, {user?.full_name?.split(' ')[0] || 'Student'}
           </h1>
-          <p className="text-sm text-[#64748B] mt-1 max-w-xl">
-            Your lectures, notes and study materials are ready to help you learn and prepare for examinations.
+          <p className="text-sm text-[#66746F] mt-1.5 max-w-xl leading-relaxed">
+            Your recorded lectures, study notes, and exam practice sessions are ready.
           </p>
         </div>
 
-        <div className="relative z-10 flex flex-wrap gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Button
             variant="primary"
             onClick={() => navigate('/upload')}
             leftIcon={<Upload className="w-4 h-4" />}
           >
-            Upload New Lecture
+            Upload Lecture
           </Button>
           <Button
             variant="outline"
             onClick={() => navigate('/assistant')}
-            leftIcon={<Bot className="w-4 h-4" />}
+            leftIcon={<MessageSquare className="w-4 h-4" />}
           >
-            Ask AI Assistant
+            AI Assistant
           </Button>
         </div>
-      </div>
+      </section>
 
-      {/* 2. Real Database Statistics Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-        {statCards.map((card, i) => {
-          const Icon = card.icon;
-          return (
-            <Card key={i} className="flex items-center gap-4 p-5 hover:border-[#CBD5E1]">
-              <div className={`w-12 h-12 rounded-xl ${card.bgColor} ${card.color} flex items-center justify-center shrink-0`}>
-                <Icon className="w-6 h-6" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-[#64748B] truncate">{card.title}</p>
-                <p className="text-2xl font-black text-[#172B4D] mt-0.5 tracking-tight">{card.value}</p>
-              </div>
-            </Card>
-          );
-        })}
-      </div>
-
-      {/* 3. Quick Actions Bar */}
-      <div>
-        <h3 className="text-sm font-bold text-[#172B4D] uppercase tracking-wider mb-3">Quick Actions</h3>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <Link
-            to="/upload"
-            className="p-4 bg-white rounded-xl border border-[#E2E8F0] hover:border-[#20B8A6] hover:shadow-xs transition-all flex flex-col items-center text-center group"
-          >
-            <div className="w-10 h-10 rounded-lg bg-[#E8FAF8] text-[#20B8A6] flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
-              <Upload className="w-5 h-5" />
-            </div>
-            <span className="text-xs font-bold text-[#172B4D]">Upload New Lecture</span>
-            <span className="text-[11px] text-[#64748B] mt-0.5">MP3 / WAV + Slides PDF</span>
-          </Link>
-
-          <Link
-            to="/lectures"
-            className="p-4 bg-white rounded-xl border border-[#E2E8F0] hover:border-[#20B8A6] hover:shadow-xs transition-all flex flex-col items-center text-center group"
-          >
-            <div className="w-10 h-10 rounded-lg bg-[#EBF1FA] text-[#172B4D] flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
-              <BookOpen className="w-5 h-5" />
-            </div>
-            <span className="text-xs font-bold text-[#172B4D]">View My Lectures</span>
-            <span className="text-[11px] text-[#64748B] mt-0.5">Browse all saved recordings</span>
-          </Link>
-
-          <Link
-            to="/notes"
-            className="p-4 bg-white rounded-xl border border-[#E2E8F0] hover:border-[#20B8A6] hover:shadow-xs transition-all flex flex-col items-center text-center group"
-          >
-            <div className="w-10 h-10 rounded-lg bg-[#E8FAF8] text-[#159C8C] flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
-              <FileText className="w-5 h-5" />
-            </div>
-            <span className="text-xs font-bold text-[#172B4D]">Generate Study Notes</span>
-            <span className="text-[11px] text-[#64748B] mt-0.5">Summaries & Revision notes</span>
-          </Link>
-
-          <Link
-            to="/assistant"
-            className="p-4 bg-white rounded-xl border border-[#E2E8F0] hover:border-[#20B8A6] hover:shadow-xs transition-all flex flex-col items-center text-center group"
-          >
-            <div className="w-10 h-10 rounded-lg bg-[#FEF3C7] text-[#D97706] flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
-              <Bot className="w-5 h-5" />
-            </div>
-            <span className="text-xs font-bold text-[#172B4D]">Ask AI Assistant</span>
-            <span className="text-[11px] text-[#64748B] mt-0.5">Lecture-grounded chatbot</span>
-          </Link>
+      {/* Continue Learning Feature Panel */}
+      <section>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="font-heading text-xs font-bold uppercase tracking-[0.12em] text-[#66746F]">
+            Continue Learning
+          </h2>
+          {continueLecture && (
+            <span className="text-xs text-[#66746F]">
+              Updated {new Date(continueLecture.updated_at).toLocaleDateString()}
+            </span>
+          )}
         </div>
-      </div>
 
-      {/* 4. Two-Column Layout: Recent Lectures & Recent User Activities */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Recent Lectures (2 columns) */}
-        <div className="lg:col-span-2 space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-[#172B4D]">Recent Lectures</h3>
-            <Link to="/lectures" className="text-xs font-semibold text-[#20B8A6] hover:underline flex items-center gap-1">
-              <span>View all</span>
+        {continueLecture ? (
+          <div className="bg-white rounded-xl border border-[#DDDAD0] overflow-hidden">
+            <div className="p-6 sm:p-7">
+              <div className="flex flex-wrap items-center gap-2 mb-3.5">
+                <Badge variant="sage">{continueLecture.subject}</Badge>
+                {continueLecture.status === 'completed' ? (
+                  <Badge variant="success">Ready for study</Badge>
+                ) : continueLecture.status === 'failed' ? (
+                  <Badge variant="error">Needs attention</Badge>
+                ) : (
+                  <Badge variant="amber">Processing {continueLecture.progress}%</Badge>
+                )}
+              </div>
+
+              <h3 className="font-heading text-xl sm:text-2xl font-bold text-[#192D35] tracking-tight leading-snug">
+                {continueLecture.title}
+              </h3>
+
+              {continueLecture.description && (
+                <p className="text-sm text-[#66746F] mt-2 leading-relaxed line-clamp-2 max-w-2xl">
+                  {continueLecture.description}
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-5 pt-5 border-t border-[#EAE7DE] text-xs text-[#66746F]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Headphones className="w-3.5 h-3.5 text-[#192D35]" />
+                  <span>{formatDuration(continueLecture.audio_duration_seconds)}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Presentation className="w-3.5 h-3.5 text-[#192D35]" />
+                  <span>
+                    {continueLecture.slide_page_count > 0
+                      ? `${continueLecture.slide_page_count} slides`
+                      : 'Audio-only lecture'}
+                  </span>
+                </span>
+                {continueLecture.lecturer_name && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-[#192D35]" />
+                    <span>{continueLecture.lecturer_name}</span>
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="px-6 py-4 bg-[#EEF3F1] border-t border-[#DCE6E2] flex flex-wrap items-center gap-2">
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => navigate(`/lectures/${continueLecture.id}`)}
+                rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+              >
+                Open Workspace
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate(`/lectures/${continueLecture.id}?tab=notes`)}
+                leftIcon={<FileText className="w-3.5 h-3.5" />}
+              >
+                Study Notes
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate(`/lectures/${continueLecture.id}?tab=questions`)}
+                leftIcon={<HelpCircle className="w-3.5 h-3.5" />}
+              >
+                Practice Quiz
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <EmptyState
+            icon={<BookOpen className="w-6 h-6" />}
+            title="Begin your first lecture workspace"
+            description="Upload a recorded university lecture and optional PDF slides to generate transcripts, structured study notes, and exam questions."
+            actionLabel="Upload First Lecture"
+            onAction={() => navigate('/upload')}
+          />
+        )}
+      </section>
+
+      {/* Secondary Row: Recently Accessed Lectures (7 cols) + Recent Academic Activity (5 cols) */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-7">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-heading text-xs font-bold uppercase tracking-[0.12em] text-[#66746F]">
+              Recently Accessed Lectures
+            </h2>
+            <Link
+              to="/lectures"
+              className="text-xs font-semibold text-[#192D35] hover:text-[#4A6856] inline-flex items-center gap-1 transition-colors"
+            >
+              <span>View library</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
           {recentLectures.length === 0 ? (
-            <EmptyState
-              icon={<BookOpen className="w-6 h-6" />}
-              title="No lectures uploaded yet"
-              description="Get started by uploading your first university lecture audio recording and optional slides."
-              actionLabel="Upload Lecture"
-              onAction={() => navigate('/upload')}
-            />
+            <div className="bg-white rounded-xl border border-[#DDDAD0] p-8 text-center text-sm text-[#66746F]">
+              No lectures in your library yet.
+            </div>
           ) : (
-            <div className="space-y-3">
+            <div className="bg-white rounded-xl border border-[#DDDAD0] divide-y divide-[#EAE7DE] overflow-hidden">
               {recentLectures.map((lec) => (
                 <div
                   key={lec.id}
                   onClick={() => navigate(`/lectures/${lec.id}`)}
-                  className="bg-white rounded-xl border border-[#E2E8F0] p-4.5 shadow-xs hover:border-[#20B8A6] hover:shadow-sm transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="px-5 py-4 hover:bg-[#FAF9F5] transition-colors cursor-pointer flex items-center justify-between gap-4 group"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="text-xs font-bold text-[#20B8A6] bg-[#E8FAF8] px-2 py-0.5 rounded-md border border-[#B8F0E8]">
+                      <span className="text-[11px] font-semibold text-[#4A6856] uppercase tracking-wide">
                         {lec.subject}
                       </span>
-                      {lec.status === 'completed' ? (
-                        <Badge variant="success">Completed</Badge>
-                      ) : lec.status === 'failed' ? (
-                        <Badge variant="error">Failed</Badge>
-                      ) : (
-                        <Badge variant="teal">Processing {lec.progress}%</Badge>
-                      )}
-                    </div>
-                    <h4 className="text-sm font-bold text-[#172B4D] truncate">{lec.title}</h4>
-                    <div className="flex items-center gap-4 text-[11px] text-[#64748B] mt-1.5">
-                      <span className="flex items-center gap-1">
-                        <Calendar className="w-3 h-3" />
-                        {lec.lecture_date ? new Date(lec.lecture_date).toLocaleDateString() : 'Recent'}
+                      <span className="text-[#DDDAD0]">&bull;</span>
+                      <span className="text-[11px] text-[#66746F] inline-flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        {formatDuration(lec.audio_duration_seconds)}
                       </span>
-                      {lec.lecturer_name && (
-                        <span>By {lec.lecturer_name}</span>
-                      )}
                       {lec.slide_page_count > 0 && (
-                        <span>{lec.slide_page_count} Slides</span>
+                        <>
+                          <span className="text-[#DDDAD0]">&bull;</span>
+                          <span className="text-[11px] text-[#66746F]">
+                            {lec.slide_page_count} slides
+                          </span>
+                        </>
                       )}
                     </div>
+                    <h3 className="font-heading text-sm font-bold text-[#192D35] truncate group-hover:underline decoration-[#A9BDAE] underline-offset-2">
+                      {lec.title}
+                    </h3>
                   </div>
 
-                  <Button variant="outline" size="sm" rightIcon={<ArrowRight className="w-3.5 h-3.5" />}>
-                    View
-                  </Button>
+                  <div className="flex items-center gap-3 shrink-0">
+                    {lec.status === 'completed' ? (
+                      <CheckCircle2 className="w-4 h-4 text-[#4A6856]" aria-label="Completed" />
+                    ) : lec.status === 'failed' ? (
+                      <AlertCircle className="w-4 h-4 text-[#A63A3A]" aria-label="Failed" />
+                    ) : (
+                      <Loader2 className="w-4 h-4 text-[#8A5E2E] animate-spin" aria-label="Processing" />
+                    )}
+                    <ArrowRight className="w-4 h-4 text-[#A9BDAE] group-hover:text-[#192D35] group-hover:translate-x-0.5 transition-all" />
+                  </div>
                 </div>
               ))}
             </div>
           )}
         </div>
 
-        {/* Recent Activities (1 column) */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-[#172B4D]">Recent Activity</h3>
-            <span className="text-xs text-[#64748B] flex items-center gap-1">
-              <ActivityIcon className="w-3.5 h-3.5 text-[#20B8A6]" /> Live Log
-            </span>
+        <div className="lg:col-span-5">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-heading text-xs font-bold uppercase tracking-[0.12em] text-[#66746F]">
+              Recent Academic Activity
+            </h2>
+            <span className="text-[11px] text-[#66746F]">Latest actions</span>
           </div>
 
-          <div className="bg-white rounded-xl border border-[#E2E8F0] p-5 shadow-xs divide-y divide-[#F1F5F9]">
+          <div className="bg-white rounded-xl border border-[#DDDAD0] p-5">
             {activities.length === 0 ? (
-              <p className="text-xs text-[#64748B] text-center py-6">
-                No recent activity recorded yet. Upload a lecture to begin!
-              </p>
+              <div className="py-8 text-center">
+                <p className="text-sm font-medium text-[#192D35]">No activity recorded yet</p>
+                <p className="text-xs text-[#66746F] mt-1">
+                  Uploads, generated notes, and practice attempts will appear here.
+                </p>
+              </div>
             ) : (
-              activities.map((act) => (
-                <div key={act.id} className="py-3 first:pt-0 last:pb-0">
-                  <div className="flex items-start gap-2.5">
-                    <span className="w-2 h-2 rounded-full bg-[#20B8A6] mt-1.5 shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-[#1E293B] leading-snug">
-                        {act.description}
-                      </p>
-                      <span className="text-[10px] text-[#94A3B8] mt-0.5 block">
-                        {new Date(act.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </span>
+              <ol className="relative border-l border-[#E2DFD5] ml-2 space-y-4">
+                {activities.map((act) => (
+                  <li key={act.id} className="pl-4 relative">
+                    <span
+                      className={`w-2 h-2 rounded-full absolute -left-[4.5px] top-1.5 ${
+                        act.action_type === 'notes_generated'
+                          ? 'bg-[#D6A875]'
+                          : act.action_type === 'lecture_uploaded'
+                          ? 'bg-[#192D35]'
+                          : 'bg-[#A9BDAE]'
+                      }`}
+                    />
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-xs text-[#192D35] leading-relaxed">{act.description}</p>
+                      {act.lecture_id && (
+                        <button
+                          onClick={() => navigate(`/lectures/${act.lecture_id}`)}
+                          className="text-[11px] font-medium text-[#66746F] hover:text-[#192D35] shrink-0 cursor-pointer"
+                        >
+                          Open
+                        </button>
+                      )}
                     </div>
-                  </div>
-                </div>
-              ))
+                    <p className="text-[11px] text-[#66746F] mt-0.5">
+                      {new Date(act.created_at).toLocaleDateString(undefined, {
+                        month: 'short',
+                        day: 'numeric',
+                      })}{' '}
+                      &middot;{' '}
+                      {new Date(act.created_at).toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </p>
+                  </li>
+                ))}
+              </ol>
             )}
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 };

@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { Search, Play, BookOpen, FileText, ArrowRight, Clock } from 'lucide-react';
+import { Search, ArrowRight, Clock } from 'lucide-react';
 import { SearchResponse, SearchResultItem } from '../../types';
 import { api } from '../../services/api';
-import { Card } from '../../components/common/Card';
 import { Badge } from '../../components/common/Badge';
+import { Button } from '../../components/common/Button';
 import { Loader } from '../../components/common/Loader';
 import { EmptyState } from '../../components/common/EmptyState';
 
@@ -38,13 +38,14 @@ export const GlobalSearchPage: React.FC = () => {
 
   useEffect(() => {
     if (initialQuery) {
+      setQuery(initialQuery);
       performSearch(initialQuery);
     }
   }, [initialQuery]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (query.trim()) {
+    if (query.trim().length >= 2) {
       setSearchParams({ q: query.trim() });
       performSearch(query.trim());
     }
@@ -53,102 +54,104 @@ export const GlobalSearchPage: React.FC = () => {
   const getResultBadge = (type: string) => {
     switch (type) {
       case 'transcript':
-        return <Badge variant="teal">Spoken in Lecture</Badge>;
+        return <Badge variant="sage" size="sm">Spoken Transcript</Badge>;
       case 'note':
-        return <Badge variant="navy">Study Note</Badge>;
+        return <Badge variant="amber" size="sm">Study Note</Badge>;
       default:
-        return <Badge variant="success">Lecture Title</Badge>;
+        return <Badge variant="mist" size="sm">Lecture</Badge>;
     }
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-xl sm:text-2xl font-bold text-[#172B4D] tracking-tight">
-          Search Lecture Knowledge
+    <div className="space-y-6 max-w-4xl">
+      <div className="pb-5 border-b border-[#DDDAD0]">
+        <p className="text-xs font-medium uppercase tracking-[0.12em] text-[#66746F]">
+          Knowledge Index
+        </p>
+        <h1 className="font-heading text-2xl sm:text-3xl font-bold text-[#192D35] tracking-tight mt-1">
+          Search Across Lectures
         </h1>
-        <p className="text-xs text-[#64748B] mt-0.5">
-          Find exact explanations, spoken words, lecture concepts, and study notes
+        <p className="text-sm text-[#66746F] mt-1">
+          Locate exact spoken explanations, technical definitions, and timestamps across your entire course archive.
         </p>
       </div>
 
-      {/* Big Search Input */}
-      <form onSubmit={handleSubmit} className="bg-white p-3 rounded-2xl border border-[#E2E8F0] shadow-xs flex items-center gap-2">
+      {/* Search Form */}
+      <form
+        onSubmit={handleSubmit}
+        className="bg-white p-2 rounded-xl border border-[#DDDAD0] flex items-center gap-2 focus-within:border-[#192D35] transition-colors"
+      >
         <div className="relative flex-1">
-          <Search className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B]" />
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#66746F]" />
           <input
             type="text"
-            placeholder="Type any word, concept, or formula to find where it was taught..."
+            placeholder="Search a concept, definition, term, or subject..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="w-full pl-11 pr-4 py-3 text-sm bg-transparent border-0 focus:outline-none text-[#1E293B]"
+            className="w-full pl-10 pr-4 py-2.5 text-sm bg-transparent border-0 focus:outline-none text-[#192D35]"
           />
         </div>
-        <button
-          type="submit"
-          className="px-5 py-2.5 bg-[#20B8A6] hover:bg-[#159C8C] text-white text-xs font-semibold rounded-xl shadow-xs transition-colors cursor-pointer"
-        >
+        <Button type="submit" variant="primary" size="md">
           Search
-        </button>
+        </Button>
       </form>
 
-      {/* Results Header */}
       {hasSearched && !isLoading && (
-        <div className="flex items-center justify-between text-xs text-[#64748B] px-1">
-          <span>
-            Found <strong className="text-[#172B4D]">{totalCount}</strong> results for &ldquo;{query}&rdquo;
-          </span>
-        </div>
+        <p className="text-xs text-[#66746F]">
+          Found <strong className="text-[#192D35]">{totalCount}</strong> matching{' '}
+          {totalCount === 1 ? 'reference' : 'references'} for &ldquo;{initialQuery || query}&rdquo;
+        </p>
       )}
 
-      {/* Results List */}
       {isLoading ? (
-        <Loader label="Searching lecture audio transcripts and notes..." />
+        <Loader label="Searching lecture transcripts and study notes..." />
       ) : hasSearched && results.length === 0 ? (
         <EmptyState
-          icon={<Search className="w-8 h-8" />}
-          title="No results found"
-          description="Try searching with a different keyword or topic."
+          icon={<Search className="w-6 h-6" />}
+          title="No matches found"
+          description="Try a broader concept, technical term, or subject name."
         />
       ) : (
-        <div className="space-y-3">
+        <div className="bg-white rounded-xl border border-[#DDDAD0] divide-y divide-[#EAE7DE] overflow-hidden">
           {results.map((item, idx) => (
-            <Card
+            <div
               key={idx}
-              hoverable
-              className="cursor-pointer group flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-              onClick={() => navigate(`/lectures/${item.lecture_id}`)}
+              onClick={() => {
+                const target =
+                  item.result_type === 'transcript' && item.timestamp_seconds !== undefined
+                    ? `/lectures/${item.lecture_id}?tab=transcript&t=${Math.floor(item.timestamp_seconds)}`
+                    : item.result_type === 'note'
+                    ? `/lectures/${item.lecture_id}?tab=notes`
+                    : `/lectures/${item.lecture_id}`;
+                navigate(target);
+              }}
+              className="p-5 hover:bg-[#FAF9F5] transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4 group"
             >
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 mb-1.5">
+                <div className="flex flex-wrap items-center gap-2 mb-1.5">
                   {getResultBadge(item.result_type)}
-                  <span className="text-xs font-bold text-[#172B4D]">
+                  <span className="font-heading text-sm font-bold text-[#192D35]">
                     {item.lecture_title}
                   </span>
-                  <span className="text-[11px] text-[#64748B] bg-[#F1F5F9] px-2 py-0.2 rounded">
-                    {item.subject}
-                  </span>
+                  <span className="text-xs text-[#66746F]">&middot; {item.subject}</span>
                 </div>
 
-                <p className="text-xs sm:text-sm text-[#334155] leading-relaxed">
+                <p className="text-sm text-[#26383E] leading-relaxed">
                   &ldquo;{item.snippet}&rdquo;
                 </p>
 
                 {item.timestamp_formatted && (
-                  <div className="flex items-center gap-1.5 text-[11px] text-[#20B8A6] font-semibold mt-2">
+                  <div className="inline-flex items-center gap-1.5 text-xs text-[#4A6856] font-medium mt-2">
                     <Clock className="w-3.5 h-3.5" />
-                    <span>Spoken in audio recording @ {item.timestamp_formatted}</span>
+                    <span>Jump to recording at {item.timestamp_formatted}</span>
                   </div>
                 )}
               </div>
 
-              <div className="self-end sm:self-center shrink-0">
-                <span className="text-xs font-semibold text-[#20B8A6] flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
-                  View in Lecture <ArrowRight className="w-3.5 h-3.5" />
-                </span>
-              </div>
-            </Card>
+              <span className="text-xs font-semibold text-[#192D35] inline-flex items-center gap-1 shrink-0 group-hover:translate-x-0.5 transition-transform">
+                Open <ArrowRight className="w-3.5 h-3.5" />
+              </span>
+            </div>
           ))}
         </div>
       )}

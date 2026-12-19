@@ -29,6 +29,10 @@ class QuestionAnswerSubmit(BaseModel):
     question_id: int
     user_answer: str
 
+class QuestionAttemptById(BaseModel):
+    answer: Optional[str] = None
+    user_answer: Optional[str] = None
+
 class QuestionResultOut(BaseModel):
     question_id: int
     is_correct: bool

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { CheckCircle2, XCircle, HelpCircle, Eye, EyeOff, Trash2 } from 'lucide-react';
+import { CheckCircle2, XCircle, Eye, EyeOff, Trash2 } from 'lucide-react';
 import { Question } from '../../types';
 import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
+import { MarkdownRenderer } from '../common/MarkdownRenderer';
 import { api } from '../../services/api';
 
 interface QuestionCardProps {
@@ -19,36 +20,34 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   onAttempted,
 }) => {
   const [selectedOption, setSelectedOption] = useState<string>(question.user_attempted_answer || '');
-  const [showAnswer, setShowAnswer] = useState<boolean>(false);
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [attemptResult, setAttemptResult] = useState<{ isCorrect: boolean; answer: string; explanation?: string } | null>(
+  const [showAnswer, setShowAnswer] = useState(!!question.user_attempted_answer);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [attemptResult, setAttemptResult] = useState<{
+    isCorrect: boolean;
+    explanation: string;
+  } | null>(
     question.user_attempted_answer
       ? {
           isCorrect: question.is_user_correct === 1,
-          answer: question.correct_answer,
-          explanation: question.explanation,
+          explanation: question.explanation || '',
         }
       : null
   );
 
-  const handleSubmitAnswer = async (ansToSubmit: string) => {
-    if (!ansToSubmit) return;
+  const handleSubmitAnswer = async (ans: string) => {
+    if (!ans.trim()) return;
     setIsSubmitting(true);
     try {
-      const res = await api.post<{ question_id: number; is_correct: boolean; correct_answer: string; explanation?: string }>(
-        '/questions/attempt',
-        {
-          question_id: question.id,
-          user_answer: ansToSubmit,
-        }
+      const res = await api.post<{ is_correct: boolean; correct_answer: string; explanation: string }>(
+        `/questions/${question.id}/attempt`,
+        { answer: ans }
       );
       setAttemptResult({
         isCorrect: res.is_correct,
-        answer: res.correct_answer,
-        explanation: res.explanation,
+        explanation: res.explanation || question.explanation || '',
       });
       setShowAnswer(true);
-      if (onAttempted) onAttempted(question.id, res.is_correct, ansToSubmit);
+      if (onAttempted) onAttempted(question.id, res.is_correct, ans);
     } catch (err) {
       console.error(err);
     } finally {
@@ -67,16 +66,16 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
 
   const getDifficultyBadge = (diff: string) => {
     switch (diff) {
-      case 'easy': return <Badge variant="success">Easy</Badge>;
-      case 'hard': return <Badge variant="error">Hard</Badge>;
-      default: return <Badge variant="warning">Medium</Badge>;
+      case 'easy': return <Badge variant="success" size="sm">Easy</Badge>;
+      case 'hard': return <Badge variant="error" size="sm">Hard</Badge>;
+      default: return <Badge variant="amber" size="sm">Medium</Badge>;
     }
   };
 
   const getTypeLabel = (t: string) => {
     switch (t) {
       case 'multiple_choice': return 'MCQ';
-      case 'true_false': return 'True/False';
+      case 'true_false': return 'True / False';
       case 'short_answer': return 'Short Answer';
       case 'long_answer': return 'Long Answer';
       default: return 'Practice';
@@ -84,30 +83,30 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-xl border border-[#E2E8F0] p-5 shadow-xs transition-all hover:border-[#CBD5E1]">
-      {/* Question Header */}
-      <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#F1F5F9]">
+    <div className="bg-white rounded-xl border border-[#DDDAD0] p-5 sm:p-6">
+      <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#EAE7DE]">
         <div className="flex items-center gap-2">
-          <span className="w-6 h-6 rounded-full bg-[#172B4D] text-white text-xs font-bold flex items-center justify-center">
+          <span className="w-6 h-6 rounded-md bg-[#192D35] text-white text-xs font-bold flex items-center justify-center">
             {index + 1}
           </span>
-          <Badge variant="navy">{getTypeLabel(question.question_type)}</Badge>
+          <Badge variant="neutral" size="sm">{getTypeLabel(question.question_type)}</Badge>
           {getDifficultyBadge(question.difficulty)}
         </div>
 
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={() => setShowAnswer(!showAnswer)}
-            className="text-xs text-[#64748B] hover:text-[#172B4D] flex items-center gap-1 p-1 rounded-md transition-colors cursor-pointer"
-            title={showAnswer ? 'Hide Solution' : 'Reveal Solution'}
+            className="text-xs text-[#66746F] hover:text-[#192D35] inline-flex items-center gap-1 px-2 py-1 rounded-md hover:bg-[#EEF3F1] transition-colors cursor-pointer"
           >
             {showAnswer ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
             <span>{showAnswer ? 'Hide Answer' : 'Show Answer'}</span>
           </button>
           {onQuestionDeleted && (
             <button
+              type="button"
               onClick={handleDelete}
-              className="text-[#94A3B8] hover:text-red-600 p-1 rounded-md transition-colors cursor-pointer"
+              className="text-[#8B9792] hover:text-[#A63A3A] p-1 rounded-md transition-colors cursor-pointer"
               title="Delete question"
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -116,32 +115,32 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         </div>
       </div>
 
-      {/* Question Text */}
-      <h4 className="text-sm font-semibold text-[#172B4D] mb-4 leading-relaxed">
-        {question.question}
-      </h4>
+      <div className="font-heading text-sm sm:text-base font-bold text-[#192D35] mb-4 leading-relaxed">
+        <MarkdownRenderer content={question.question} dense />
+      </div>
 
-      {/* Multiple Choice Options / Interactive mode */}
-      {question.options && question.options.length > 0 && (
+      {question.options && question.options.length > 0 ? (
         <div className="space-y-2 mb-4">
           {question.options.map((opt, optIdx) => {
             const isSelected = selectedOption === opt;
-            const isCorrectOption = attemptResult && (opt === question.correct_answer || question.correct_answer.startsWith(opt.charAt(0)));
+            const isCorrectOption =
+              attemptResult &&
+              (opt === question.correct_answer || question.correct_answer.startsWith(opt.charAt(0)));
             const isSelectedWrong = attemptResult && isSelected && !attemptResult.isCorrect;
 
-            let borderStyle = 'border-[#E2E8F0] bg-white hover:bg-[#F8FAFC]';
+            let borderStyle = 'border-[#DDDAD0] bg-white hover:bg-[#FAF9F5]';
             if (isCorrectOption && showAnswer) {
-              borderStyle = 'border-emerald-500 bg-emerald-50/60 text-emerald-900';
+              borderStyle = 'border-[#4A6856] bg-[#E6EFEA] text-[#192D35] font-medium';
             } else if (isSelectedWrong) {
-              borderStyle = 'border-red-400 bg-red-50 text-red-900';
+              borderStyle = 'border-[#A63A3A] bg-[#F9EAEA] text-[#9A3434]';
             } else if (isSelected) {
-              borderStyle = 'border-[#20B8A6] bg-[#E8FAF8]';
+              borderStyle = 'border-[#192D35] bg-[#EEF3F1] text-[#192D35] font-medium';
             }
 
             return (
               <label
                 key={optIdx}
-                className={`flex items-start gap-3 p-3 rounded-lg border text-xs sm:text-sm transition-all cursor-pointer ${borderStyle}`}
+                className={`flex items-start gap-3 p-3 rounded-lg border text-sm transition-colors cursor-pointer ${borderStyle}`}
               >
                 <input
                   type="radio"
@@ -152,30 +151,25 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
                     handleSubmitAnswer(opt);
                   }}
                   disabled={isSubmitting}
-                  className="mt-0.5 accent-[#20B8A6]"
+                  className="mt-1 accent-[#192D35]"
                 />
                 <span className="flex-1 leading-snug">{opt}</span>
                 {isCorrectOption && showAnswer && (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-[#2B5D42] shrink-0" />
                 )}
-                {isSelectedWrong && (
-                  <XCircle className="w-4 h-4 text-red-600 shrink-0" />
-                )}
+                {isSelectedWrong && <XCircle className="w-4 h-4 text-[#A63A3A] shrink-0" />}
               </label>
             );
           })}
         </div>
-      )}
-
-      {/* Text answer input for short/long answer */}
-      {(!question.options || question.options.length === 0) && (
+      ) : (
         <div className="space-y-2 mb-4">
           <textarea
-            placeholder="Type your study answer here to practice..."
+            placeholder="Write your study answer here..."
             value={selectedOption}
             onChange={(e) => setSelectedOption(e.target.value)}
             rows={2}
-            className="w-full text-xs sm:text-sm p-3 border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-1 focus:ring-[#20B8A6] focus:border-[#20B8A6]"
+            className="w-full text-sm p-3 bg-[#FAF9F5] border border-[#DDDAD0] rounded-lg focus:outline-none focus:bg-white focus:border-[#192D35] text-[#192D35]"
           />
           {!showAnswer && (
             <Button
@@ -190,17 +184,16 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         </div>
       )}
 
-      {/* Answer & Explanation Box */}
       {showAnswer && (
-        <div className="mt-3 p-3.5 bg-[#F8FAFC] rounded-lg border border-[#E2E8F0] text-xs space-y-1.5 animate-fadeIn">
-          <div className="flex items-center gap-1.5 text-[#16A34A] font-bold">
+        <div className="mt-3 p-4 bg-[#FAF9F5] rounded-lg border border-[#DDDAD0] border-l-4 border-l-[#A9BDAE] text-xs space-y-2">
+          <div className="flex items-center gap-1.5 text-[#2B5D42] font-bold">
             <CheckCircle2 className="w-4 h-4" />
-            <span>Correct Answer: {question.correct_answer}</span>
+            <span>Reference Answer: {question.correct_answer}</span>
           </div>
           {question.explanation && (
-            <p className="text-[#475569] leading-relaxed pt-1">
-              <strong>Explanation:</strong> {question.explanation}
-            </p>
+            <div className="text-[#26383E] leading-relaxed pt-1">
+              <MarkdownRenderer content={question.explanation} dense />
+            </div>
           )}
         </div>
       )}
