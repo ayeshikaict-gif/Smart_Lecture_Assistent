@@ -150,8 +150,115 @@ class TranscriptionService:
 
         payload = {
             "contents": [{"role": "user", "parts": [audio_part, {"text": prompt}]}],
-            "generationConfig": {"temperature": 0.1, "maxOutputTokens": 8192},
+            "generationConfig": {
+                "temperature": 0.1,
+                "maxOutputTokens": 16384,
+                "responseMimeType": "application/json",
+                "responseSchema": {
+                    "type": "OBJECT",
+                    "properties": {
+                        "language": {"type": "STRING"},
+                        "segments": {
+                            "type": "ARRAY",
+                            "items": {
+                                "type": "OBJECT",
+                                "properties": {
+                                    "start_time": {"type": "NUMBER"},
+                                    "end_time": {"type": "NUMBER"},
+                                    "text": {"type": "STRING"},
+                                },
+                                "required": ["start_time", "end_time", "text"],
+                            },
+                        },
+                    },
+                    "required": ["language", "segments"],
+                },
+            },
         }
+
+        def _extract_segments_from_text(raw: str) -> Tuple[str, List[Dict[str, Any]]]:
+            """Parses valid OR partially truncated JSON segment objects cleanly so raw JSON never leaks into transcripts."""
+            cleaned = re.sub(r"^```json\s*", "", raw, flags=re.IGNORECASE)
+            cleaned = re.sub(r"^```\s*", "", cleaned)
+            cleaned = re.sub(r"\s*```$", "", cleaned).strip()
+
+            lang = "auto"
+            raw_segs: List[Dict[str, Any]] = []
+
+            # 1. Standard JSON parse
+            parsed_obj = None
+            try:
+                parsed_obj = json.loads(cleaned)
+            except Exception:
+                m = re.search(r"\{.*\}", cleaned, flags=re.DOTALL)
+                if m:
+                    try:
+                        parsed_obj = json.loads(m.group(0))
+                    except Exception:
+                        pass
+
+            if isinstance(parsed_obj, dict) and isinstance(parsed_obj.get("segments"), list):
+                lang = str(parsed_obj.get("language") or "auto")
+                raw_segs = parsed_obj["segments"]
+            elif isinstance(parsed_obj, list):
+                raw_segs = parsed_obj
+            else:
+                # 2. Recover complete segment objects from truncated/malformed JSON
+                lang_m = re.search(r'"language"\s*:\s*"([^"]+)"', cleaned)
+                if lang_m:
+                    lang = lang_m.group(1)
+                seg_pattern = re.compile(
+                    r'\{\s*"start_time"\s*:\s*([0-9]+(?:\.[0-9]+)?)\s*,\s*"end_time"\s*:\s*([0-9]+(?:\.[0-9]+)?)\s*,\s*"text"\s*:\s*"((?:[^"\\]|\\.)*)"\s*\}',
+                    re.DOTALL,
+                )
+                for sm in seg_pattern.finditer(cleaned):
+                    try:
+                        decoded_text = json.loads(f'"{sm.group(3)}"')
+                    except Exception:
+                        decoded_text = sm.group(3).replace('\\"', '"').replace("\\n", " ")
+                    raw_segs.append({
+                        "start_time": float(sm.group(1)),
+                        "end_time": float(sm.group(2)),
+                        "text": decoded_text,
+                    })
+                # Also recover if keys appeared in a different order (e.g. text before timestamps)
+                if not raw_segs:
+                    text_matches = re.findall(r'"text"\s*:\s*"((?:[^"\\]|\\.)+)"', cleaned)
+                    for idx_t, tm in enumerate(text_matches):
+                        try:
+                            decoded_text = json.loads(f'"{tm}"')
+                        except Exception:
+                            decoded_text = tm.replace('\\"', '"').replace("\\n", " ")
+                        raw_segs.append({
+                            "start_time": idx_t * 20.0,
+                            "end_time": (idx_t + 1) * 20.0,
+                            "text": decoded_text,
+                        })
+
+            segments: List[Dict[str, Any]] = []
+            for idx, seg in enumerate(raw_segs):
+                if not isinstance(seg, dict):
+                    continue
+                seg_text = str(seg.get("text") or "").strip()
+                if not seg_text:
+                    continue
+                try:
+                    start_t = float(seg.get("start_time", idx * 20.0))
+                except Exception:
+                    start_t = idx * 20.0
+                try:
+                    end_t = float(seg.get("end_time", start_t + 20.0))
+                except Exception:
+                    end_t = start_t + 20.0
+                segments.append({
+                    "segment_index": len(segments) + 1,
+                    "start_time": round(max(0.0, start_t), 2),
+                    "end_time": round(max(start_t + 1.0, end_t), 2),
+                    "speaker": "Lecturer",
+                    "text": seg_text,
+                    "slide_reference": TranscriptionService._estimate_slide_ref(seg_text, slide_text_dict),
+                })
+            return lang, segments
 
         for model_name in models_to_try:
             try:
@@ -172,53 +279,24 @@ class TranscriptionService:
                     if not raw_text:
                         continue
 
-                    cleaned = re.sub(r"^```json\s*", "", raw_text, flags=re.IGNORECASE)
-                    cleaned = re.sub(r"^```\s*", "", cleaned)
-                    cleaned = re.sub(r"\s*```$", "", cleaned)
-
-                    parsed_obj = None
-                    try:
-                        parsed_obj = json.loads(cleaned)
-                    except Exception:
-                        m = re.search(r"\{.*\}", cleaned, flags=re.DOTALL)
-                        if m:
-                            try:
-                                parsed_obj = json.loads(m.group(0))
-                            except Exception:
-                                pass
-
-                    if isinstance(parsed_obj, dict) and isinstance(parsed_obj.get("segments"), list) and parsed_obj["segments"]:
-                        segments: List[Dict[str, Any]] = []
-                        for idx, seg in enumerate(parsed_obj["segments"]):
-                            seg_text = str(seg.get("text") or "").strip()
-                            if not seg_text:
-                                continue
-                            start_t = float(seg.get("start_time") or idx * 20.0)
-                            end_t = float(seg.get("end_time") or (start_t + 20.0))
-                            segments.append({
-                                "segment_index": len(segments) + 1,
-                                "start_time": round(max(0.0, start_t), 2),
-                                "end_time": round(max(start_t + 1.0, end_t), 2),
-                                "speaker": "Lecturer",
-                                "text": seg_text,
-                                "slide_reference": TranscriptionService._estimate_slide_ref(seg_text, slide_text_dict),
-                            })
-                        if segments:
-                            full_text = " ".join(s["text"] for s in segments)
-                            return {
-                                "full_text": full_text,
-                                "language": str(parsed_obj.get("language") or "auto"),
-                                "word_count": len(full_text.split()),
-                                "segments": segments,
-                            }
-
-                    # If Gemini returned plain transcript text instead of JSON, still use it cleanly
-                    if len(cleaned) > 15:
-                        segments = TranscriptionService._split_text_into_timed_segments(cleaned, duration_seconds or 180.0)
+                    lang, segments = _extract_segments_from_text(raw_text)
+                    if segments:
+                        full_text = " ".join(s["text"] for s in segments)
                         return {
-                            "full_text": cleaned,
+                            "full_text": full_text,
+                            "language": lang,
+                            "word_count": len(full_text.split()),
+                            "segments": segments,
+                        }
+
+                    # Only accept plain-text fallback if it does NOT contain raw JSON syntax
+                    cleaned_plain = re.sub(r"^```[a-z]*\s*|\s*```$", "", raw_text, flags=re.IGNORECASE).strip()
+                    if len(cleaned_plain) > 15 and '"start_time"' not in cleaned_plain and '"segments"' not in cleaned_plain:
+                        segments = TranscriptionService._split_text_into_timed_segments(cleaned_plain, duration_seconds or 180.0)
+                        return {
+                            "full_text": cleaned_plain,
                             "language": "auto",
-                            "word_count": len(cleaned.split()),
+                            "word_count": len(cleaned_plain.split()),
                             "segments": segments,
                         }
             except Exception as e:
