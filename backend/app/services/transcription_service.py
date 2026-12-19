@@ -99,7 +99,7 @@ class TranscriptionService:
         mime_type = TranscriptionService._guess_audio_mime(audio_path)
         preferred_model = TranscriptionService._get_api_key("GEMINI_MODEL")
         candidate_models = [
-            m for m in (preferred_model, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash")
+            m for m in (preferred_model, "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-flash-latest")
             if m
         ]
         seen = set()
@@ -168,7 +168,7 @@ class TranscriptionService:
                     if not candidates:
                         continue
                     parts = candidates[0].get("content", {}).get("parts", [])
-                    raw_text = "".join(p.get("text", "") for p in parts).strip()
+                    raw_text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
                     if not raw_text:
                         continue
 

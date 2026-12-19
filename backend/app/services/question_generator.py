@@ -137,7 +137,7 @@ class QuestionGenerator:
         gemini_key = QuestionGenerator._get_api_key("GEMINI_API_KEY")
         if gemini_key:
             preferred = QuestionGenerator._get_api_key("GEMINI_MODEL")
-            models = [m for m in (preferred, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash") if m]
+            models = [m for m in (preferred, "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-flash-latest") if m]
             seen = set()
             models = [m for m in models if not (m in seen or seen.add(m))]
 
@@ -158,7 +158,7 @@ class QuestionGenerator:
                             candidates = resp.json().get("candidates", [])
                             if candidates:
                                 parts = candidates[0].get("content", {}).get("parts", [])
-                                raw = "".join(p.get("text", "") for p in parts)
+                                raw = "".join(p.get("text", "") for p in parts if not p.get("thought"))
                                 parsed = QuestionGenerator._parse_json_questions(raw, question_type, difficulty, count)
                                 if parsed:
                                     return parsed

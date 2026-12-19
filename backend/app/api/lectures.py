@@ -191,57 +191,69 @@ def _run_lecture_processing_pipeline(lecture_id: int):
         db.query(Question).filter(Question.lecture_id == lecture.id).delete()
         db.commit()
 
-        # Generate structured study notes (Quick Summary, Short Notes, Detailed Notes, Topic-Wise, Revision)
+        # Generate structured study notes + exam questions concurrently for fast turnaround on serverless
+        from concurrent.futures import ThreadPoolExecutor
+
         slide_text_for_notes = slide_dict.get("full_text", "") if slide_dict else (lecture.slide_extracted_text or "")
-        for note_category in [
+        slide_text_for_qs = slide_dict.get("full_text", "") if slide_dict else ""
+        note_categories = [
             "quick_summary",
             "short_notes",
             "detailed_notes",
             "topic_wise",
             "revision_notes",
-        ]:
-            res_note = note_generator.generate_notes(
-                note_type=note_category,
-                lecture_title=lecture.title,
-                subject=lecture.subject,
-                transcript_text=transcription_result["full_text"],
-                slide_text=slide_text_for_notes,
-            )
-            db.add(Note(
-                lecture_id=lecture.id,
-                user_id=lecture.user_id,
-                note_type=note_category,
-                title=res_note["title"],
-                content_markdown=res_note["content"],
-            ))
-        db.commit()
+        ]
 
-        # Auto-generate Interactive Exam Practice Questions
-        try:
-            generated_qs = question_generator.generate_questions(
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            note_futures = {
+                cat: pool.submit(
+                    note_generator.generate_notes,
+                    note_type=cat,
+                    lecture_title=lecture.title,
+                    subject=lecture.subject,
+                    transcript_text=transcription_result["full_text"],
+                    slide_text=slide_text_for_notes,
+                )
+                for cat in note_categories
+            }
+            q_future = pool.submit(
+                question_generator.generate_questions,
                 lecture_title=lecture.title,
                 subject=lecture.subject,
                 transcript_text=transcription_result["full_text"],
-                slide_text=slide_dict.get("full_text", "") if slide_dict else "",
+                slide_text=slide_text_for_qs,
                 question_type="multiple_choice",
                 count=5,
                 difficulty="medium",
             )
-            for q_item in generated_qs:
-                q_obj = Question(
+
+            for cat in note_categories:
+                res_note = note_futures[cat].result()
+                db.add(Note(
                     lecture_id=lecture.id,
                     user_id=lecture.user_id,
-                    question_type="multiple_choice",
-                    difficulty="medium",
-                    question=q_item["question"],
-                    options=json.dumps(q_item.get("options", [])),
-                    correct_answer=q_item["correct_answer"],
-                    explanation=q_item.get("explanation", ""),
-                )
-                db.add(q_obj)
+                    note_type=cat,
+                    title=res_note["title"],
+                    content_markdown=res_note["content"],
+                ))
             db.commit()
-        except Exception as q_err:
-            print(f"[Pipeline] Questions auto-generation warning: {q_err}")
+
+            try:
+                generated_qs = q_future.result()
+                for q_item in generated_qs:
+                    db.add(Question(
+                        lecture_id=lecture.id,
+                        user_id=lecture.user_id,
+                        question_type="multiple_choice",
+                        difficulty="medium",
+                        question=q_item["question"],
+                        options=json.dumps(q_item.get("options", [])),
+                        correct_answer=q_item["correct_answer"],
+                        explanation=q_item.get("explanation", ""),
+                    ))
+                db.commit()
+            except Exception as q_err:
+                print(f"[Pipeline] Questions auto-generation warning: {q_err}")
 
         # Stage 6: Completed
         lecture.status = "completed"

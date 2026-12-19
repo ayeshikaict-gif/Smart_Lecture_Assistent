@@ -111,7 +111,7 @@ class NoteGenerator:
         gemini_key = NoteGenerator._get_api_key("GEMINI_API_KEY")
         if gemini_key:
             preferred = NoteGenerator._get_api_key("GEMINI_MODEL")
-            models = [m for m in (preferred, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash") if m]
+            models = [m for m in (preferred, "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-flash-latest") if m]
             seen = set()
             models = [m for m in models if not (m in seen or seen.add(m))]
 
@@ -135,7 +135,7 @@ class NoteGenerator:
                             candidates = resp.json().get("candidates", [])
                             if candidates:
                                 parts = candidates[0].get("content", {}).get("parts", [])
-                                content = "".join(p.get("text", "") for p in parts).strip()
+                                content = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
                                 if content:
                                     title = NoteGenerator._get_default_title(note_type, lecture_title)
                                     return {"title": title, "content": content}
